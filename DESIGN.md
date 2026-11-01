@@ -1,6 +1,6 @@
 # goods-shop 설계
 
-> 기준일: 2026-11-01 (일). 이전 판: `docs/history/`. 입력: `굿즈 예약판매 무통장입금 결제 PRD.md` v2, `goods-shop-payment/`, `04_pricing_bundle_naming.md` v6, `03_launch_plan.md`.
+> 기준일: 2026-11-01 (일). 이전 판: `docs/history/`. 입력: `docs/PRD.md`, `goods-shop-payment/`, `04_pricing_bundle_naming.md` v6, `03_launch_plan.md`.
 > 상태: BE-2~10, FE-3, FE-4, FE-6 코드 완료 (11/1). BE-7은 임시 문자 형식. 실제 스키마는 `supabase/schema.sql`, 4장은 설계 당시 기록임. Supabase에는 아직 적용하지 않음. 결정 대기는 `docs/[PM] 결정안과 직접 처리 항목.md`.
 > 3장과 달라진 점: 관리자 API 대신 서버 액션 `app/admin/actions.ts`를 씀. Basic Auth 환경의 CSRF를 Next의 Origin 검사로 막고 경로를 줄이기 위함. `/api/admin`에는 CSV 내보내기만 있음. 현장 수령 CSV 추가. 파서는 `lib/deposit.ts`, 저장은 `lib/ingest.ts`로 나눔.
 
