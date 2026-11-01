@@ -1,11 +1,11 @@
 // 장바구니 내용을 서버 가격으로 계산함. 클라이언트 금액은 받지 않음.
 export type CartLine =
-  | { type: 'product'; variantId: string; qty: number }
-  | { type: 'bundle'; bundleCode: string; qty: number; variantIds: string[] };
+  | { type: 'product'; slug: string; option: string; qty: number }
+  | { type: 'bundle'; bundleCode: string; qty: number; options: Record<string, string> };
 
 export type CatalogVariant = {
   id: string;
-  productId: string;
+  slug: string;
   productName: string;
   optionLabel: string;
   price: number;
@@ -17,7 +17,7 @@ export type CatalogBundle = {
   label: string;
   price: number;
   active: boolean;
-  slotProductIds: string[];
+  slotSlugs: string[];
 };
 export type PricedLine = {
   bundle_id: string | null;
@@ -30,6 +30,8 @@ export type PriceResult =
   | { ok: true; lines: PricedLine[]; subtotal: number }
   | { ok: false; error: 'unavailable_variant' | 'unavailable_bundle' | 'invalid_bundle_slots' };
 
+export const variantKey = (slug: string, option: string) => `${slug}|${option}`;
+
 export function priceCart(
   cart: CartLine[],
   variants: Map<string, CatalogVariant>,
@@ -40,7 +42,7 @@ export function priceCart(
 
   for (const line of cart) {
     if (line.type === 'product') {
-      const v = variants.get(line.variantId);
+      const v = variants.get(variantKey(line.slug, line.option));
       if (!v?.active) return { ok: false, error: 'unavailable_variant' };
       const existing = productLines.get(v.id);
       if (existing) {
@@ -61,20 +63,17 @@ export function priceCart(
       const b = bundles.get(line.bundleCode);
       if (!b?.active) return { ok: false, error: 'unavailable_bundle' };
       // 슬롯마다 정확히 한 옵션이어야 함
-      const remaining = new Set(b.slotProductIds);
-      if (line.variantIds.length !== remaining.size) return { ok: false, error: 'invalid_bundle_slots' };
-      for (const id of line.variantIds) {
-        const v = variants.get(id);
-        if (!v?.active) return { ok: false, error: 'unavailable_variant' };
-        if (!remaining.delete(v.productId)) return { ok: false, error: 'invalid_bundle_slots' };
+      const given = Object.keys(line.options);
+      if (given.length !== b.slotSlugs.length || !b.slotSlugs.every((s) => given.includes(s))) {
+        return { ok: false, error: 'invalid_bundle_slots' };
       }
-      lines.push({
-        bundle_id: b.id,
-        label: b.label,
-        qty: line.qty,
-        unit_price: b.price,
-        items: line.variantIds.map((id) => ({ variant_id: id, qty: line.qty })),
-      });
+      const items: PricedLine['items'] = [];
+      for (const slug of b.slotSlugs) {
+        const v = variants.get(variantKey(slug, line.options[slug]));
+        if (!v?.active) return { ok: false, error: 'unavailable_variant' };
+        items.push({ variant_id: v.id, qty: line.qty });
+      }
+      lines.push({ bundle_id: b.id, label: b.label, qty: line.qty, unit_price: b.price, items });
     }
   }
 

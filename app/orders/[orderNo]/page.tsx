@@ -3,6 +3,8 @@ import { notFound } from 'next/navigation';
 import { supabaseAdmin } from '@/lib/supabase-admin';
 import { getShopConfig } from '@/lib/config';
 import { effectiveStatus, type OrderStatus } from '@/lib/order';
+import Footer from '@/components/Footer';
+import Header from '@/components/Header';
 import DepositGuide, { type GuideOrder } from './DepositGuide';
 
 export const dynamic = 'force-dynamic';
@@ -21,6 +23,7 @@ type Row = {
   status: OrderStatus;
   expires_at: string;
   wants_escrow: boolean;
+  fulfillment: string;
   order_lines: {
     label: string;
     qty: number;
@@ -46,7 +49,7 @@ export default async function OrderPage({
   const { data } = await supabaseAdmin
     .from('orders')
     .select(
-      'order_no, customer_name, subtotal, shipping_fee, unique_discount, amount_due, status, expires_at, wants_escrow, order_lines(label, qty, unit_price, bundle_id, order_items(variants(option_label, products(name))))',
+      'order_no, customer_name, subtotal, shipping_fee, unique_discount, amount_due, status, expires_at, wants_escrow, fulfillment, order_lines(label, qty, unit_price, bundle_id, order_items(variants(option_label, products(name))))',
     )
     .eq('order_no', orderNo)
     .eq('view_token', t)
@@ -65,6 +68,7 @@ export default async function OrderPage({
     status: effectiveStatus(row.status, row.expires_at),
     expiresAt: row.expires_at,
     wantsEscrow: row.wants_escrow,
+    fulfillment: row.fulfillment,
     items: row.order_lines.map((l) => ({
       name: l.label,
       // 묶음은 구성품과 사이즈를 함께 보여 줌. 단품은 label에 옵션이 들어 있음
@@ -78,5 +82,11 @@ export default async function OrderPage({
     })),
   };
 
-  return <DepositGuide order={order} config={getShopConfig()} token={t} />;
+  return (
+    <>
+      <Header />
+      <DepositGuide order={order} config={getShopConfig()} token={t} />
+      <Footer />
+    </>
+  );
 }

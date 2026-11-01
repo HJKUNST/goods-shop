@@ -81,7 +81,7 @@ export const PRODUCTS: Product[] = [
   },
 ];
 
-export type BundleOption = { label: string; price: number; total: number; slots: string[] };
+export type BundleOption = { label: string; price: number; total: number; slots: string[]; dbCode: string };
 export type Bundle = {
   code: string;
   name: string;
@@ -95,33 +95,33 @@ export type Bundle = {
 export const BUNDLES: Bundle[] = [
   {
     code: 'audit', name: 'AUDIT', nameKo: '청강', note: '스티커 3종을 한 번에 담아요.', image: '/img/b-audit.webp',
-    options: [{ label: '', price: 8000, total: 8500, slots: ['human-studies-sticker-sheet', 'rebellion-bumper-sticker', 'geonmyeongwon-sticker'] }],
+    options: [{ label: '', price: 8000, total: 8500, dbCode: 'AUDIT', slots: ['human-studies-sticker-sheet', 'rebellion-bumper-sticker', 'geonmyeongwon-sticker'] }],
     veil: { color: V.mid, dir: 'up' },
   },
   {
     code: 'elective', name: 'ELECTIVE', nameKo: '교양', note: '티와 모자를 담으면 시트는 무료예요.', image: '/img/b-elective.webp',
-    options: [{ label: '', price: 56000, total: 58500, slots: ['lectured-by-tee', 'unofficial-philosopher-cap', 'human-studies-sticker-sheet'] }],
+    options: [{ label: '', price: 56000, total: 58500, dbCode: 'ELECTIVE', slots: ['lectured-by-tee', 'unofficial-philosopher-cap', 'human-studies-sticker-sheet'] }],
     veil: { color: V.dark, dir: 'right' },
   },
   {
     code: 'major', name: 'MAJOR', nameKo: '전공', note: '티와 아우터에 1,000원을 더하면 스티커가 함께 와요.', image: '/img/b-major.webp',
     options: [
-      { label: 'ONE MIND WINDBREAKER', price: 73000, total: 74500, slots: ['geonmyeongwon-tee', 'one-mind-windbreaker', 'geonmyeongwon-sticker'] },
-      { label: 'NEW WORLD JACKET', price: 83000, total: 84500, slots: ['geonmyeongwon-tee', 'new-world-jacket', 'geonmyeongwon-sticker'] },
+      { label: 'ONE MIND WINDBREAKER', price: 73000, total: 74500, dbCode: 'MAJOR', slots: ['geonmyeongwon-tee', 'one-mind-windbreaker', 'geonmyeongwon-sticker'] },
+      { label: 'NEW WORLD JACKET', price: 83000, total: 84500, dbCode: 'MAJOR_JACKET', slots: ['geonmyeongwon-tee', 'new-world-jacket', 'geonmyeongwon-sticker'] },
     ],
     veil: { color: V.lime, dir: 'down' },
   },
   {
     code: 'minor', name: 'MINOR', nameKo: '부전공', note: '아우터와 모자를 담으면 스티커는 무료예요.', image: '/img/b-minor.webp',
     options: [
-      { label: 'ONE MIND WINDBREAKER', price: 68000, total: 70500, slots: ['one-mind-windbreaker', 'unofficial-philosopher-cap', 'geonmyeongwon-sticker'] },
-      { label: 'NEW WORLD JACKET', price: 78000, total: 80500, slots: ['new-world-jacket', 'unofficial-philosopher-cap', 'geonmyeongwon-sticker'] },
+      { label: 'ONE MIND WINDBREAKER', price: 68000, total: 70500, dbCode: 'MINOR', slots: ['one-mind-windbreaker', 'unofficial-philosopher-cap', 'geonmyeongwon-sticker'] },
+      { label: 'NEW WORLD JACKET', price: 78000, total: 80500, dbCode: 'MINOR_JACKET', slots: ['new-world-jacket', 'unofficial-philosopher-cap', 'geonmyeongwon-sticker'] },
     ],
     veil: { color: V.mid, dir: 'left' },
   },
   {
     code: 'full-credit', name: 'FULL CREDIT', nameKo: '전 학점', note: '재킷, 티 2종, 모자를 담으면 시트는 무료예요.', image: '/img/b-full-credit.webp',
-    options: [{ label: '', price: 138000, total: 140500, slots: ['new-world-jacket', 'lectured-by-tee', 'geonmyeongwon-tee', 'unofficial-philosopher-cap', 'human-studies-sticker-sheet'] }],
+    options: [{ label: '', price: 138000, total: 140500, dbCode: 'FULL_CREDIT', slots: ['new-world-jacket', 'lectured-by-tee', 'geonmyeongwon-tee', 'unofficial-philosopher-cap', 'human-studies-sticker-sheet'] }],
     veil: { color: V.dark, dir: 'up' },
   },
 ];
@@ -133,4 +133,6 @@ export const won = (n: number) => `${n.toLocaleString('ko-KR')}원`;
 export const discount = (o: BundleOption) => `${(((o.total - o.price) / o.total) * 100).toFixed(1)}%`;
 // [PM-4 미확정] 시연용 예시 값
 export const SIZES = ['S', 'M', 'L', 'XL'];
+export const STICKER_SLUGS = ['human-studies-sticker-sheet', 'rebellion-bumper-sticker', 'geonmyeongwon-sticker'];
+export const SHIPPING_FEE = 3000;
 export const NOTICE = '시연용 사이트예요. 아직 주문을 받지 않아요. 이미지는 시안이라 실물과 다를 수 있어요.';

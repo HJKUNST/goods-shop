@@ -1,8 +1,8 @@
 'use client';
 
+import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import type { OrderStatus } from '@/lib/order';
-import styles from './DepositGuide.module.css';
 
 export type GuideOrder = {
   orderNo: string;
@@ -14,6 +14,7 @@ export type GuideOrder = {
   status: OrderStatus;
   expiresAt: string;
   wantsEscrow: boolean;
+  fulfillment: string;
   items: { name: string; option: string; qty: number; lineTotal: number }[];
 };
 
@@ -27,21 +28,25 @@ type Config = {
 const POLL_MS = 10_000;
 const won = (n: number) => `${n.toLocaleString('ko-KR')}원`;
 
-export default function DepositGuide({
-  order,
-  config,
-  token,
-}: {
-  order: GuideOrder;
-  config: Config;
-  token: string;
-}) {
+const HEADLINE: Record<OrderStatus, (name: string) => string> = {
+  pending: (n) => `${n}님, 주문이 접수되었어요`,
+  paid: () => '입금이 확인되었어요',
+  needs_review: () => '입금을 확인하고 있어요',
+  expired: () => '입금 기한이 지났어요',
+  cancelled: () => '취소된 주문이에요',
+  refunded: () => '환불된 주문이에요',
+};
+
+export default function DepositGuide({ order, config, token, preview = false }: { order: GuideOrder; config: Config; token: string; preview?: boolean }) {
   const [status, setStatus] = useState<OrderStatus>(order.status);
   // 서버 렌더와 첫 클라이언트 렌더의 시각 차이로 hydration 경고가 나지 않도록 마운트 후에 시작
   const [now, setNow] = useState<number | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 
-  // 남은 시간 표시용 1초 타이머
+  useEffect(() => {
+    setStatus(order.status);
+  }, [order.status]);
+
   useEffect(() => {
     setNow(Date.now());
     if (status !== 'pending') return;
@@ -51,16 +56,13 @@ export default function DepositGuide({
 
   // 입금 확인 폴링: 탭이 보일 때만. 기한이 지난 뒤에도 늦은 입금이 반영되도록 끝난 상태에서만 멈춤
   useEffect(() => {
-    if (status !== 'pending' && status !== 'expired' && status !== 'needs_review') return;
+    if (preview || (status !== 'pending' && status !== 'expired' && status !== 'needs_review')) return;
     let stopped = false;
 
     const poll = async () => {
       if (document.visibilityState !== 'visible') return;
       try {
-        const res = await fetch(
-          `/api/orders/${order.orderNo}/status?t=${encodeURIComponent(token)}`,
-          { cache: 'no-store' },
-        );
+        const res = await fetch(`/api/orders/${order.orderNo}/status?t=${encodeURIComponent(token)}`, { cache: 'no-store' });
         if (!res.ok) return;
         const json = (await res.json()) as { status: OrderStatus };
         if (!stopped) setStatus(json.status);
@@ -76,213 +78,126 @@ export default function DepositGuide({
       clearInterval(id);
       document.removeEventListener('visibilitychange', poll);
     };
-  }, [status, order.orderNo, token]);
+  }, [status, order.orderNo, token, preview]);
 
   const copy = async (text: string, label: string) => {
     try {
       await navigator.clipboard.writeText(text);
-      setToast(`${label} 복사됨`);
+      setToast(`${label} 복사했어요.`);
     } catch {
-      setToast('복사에 실패했습니다. 길게 눌러 복사해 주세요.');
+      setToast('복사하지 못했어요. 길게 눌러 복사해 주세요.');
     }
-    setTimeout(() => setToast(null), 1800);
+    setTimeout(() => setToast(null), 2000);
   };
 
   const remainingMs = now === null ? null : new Date(order.expiresAt).getTime() - now;
-  const effective: OrderStatus =
-    status === 'pending' && remainingMs !== null && remainingMs <= 0 ? 'expired' : status;
+  const effective: OrderStatus = status === 'pending' && remainingMs !== null && remainingMs <= 0 ? 'expired' : status;
+  const amount = order.amountDue.toLocaleString('ko-KR');
+  const canCopyAccount = config.bank.account !== '(미정)';
+
+  const Row = ({ k, v, strong }: { k: string; v: string; strong?: boolean }) => (
+    <div className={`tnum flex justify-between gap-4 ${strong ? 'text-base font-semibold' : 'text-sm'}`}><dt className="shrink-0">{k}</dt><dd className="text-right">{v}</dd></div>
+  );
+
+  const details = (
+    <section aria-label="주문 내역" className="space-y-3">
+      <h2 className="text-base font-semibold">주문 내역</h2>
+      <ul className="space-y-2">
+        {order.items.map((i) => (
+          <li key={`${i.name}-${i.option}-${i.lineTotal}`} className="text-sm">
+            <div className="tnum flex justify-between gap-4"><span>{i.name} {i.qty}개</span><span className="shrink-0">{won(i.lineTotal)}</span></div>
+            {i.option && <p className="text-stone-600">{i.option}</p>}
+          </li>
+        ))}
+      </ul>
+      <dl className="space-y-1">
+        <Row k="상품 금액" v={won(order.subtotal)} />
+        <Row k={order.fulfillment === 'pickup' ? '배송비 (현장 수령)' : '배송비'} v={won(order.shippingFee)} />
+        <Row k="주문 확인용 할인" v={`−${won(order.uniqueDiscount)}`} />
+        <Row k="최종 금액" v={won(order.amountDue)} strong />
+      </dl>
+      <p className="text-sm text-stone-600">주문 확인용 할인은 입금자를 금액으로 찾아내기 위해 주문마다 다르게 붙는 금액이에요.</p>
+      <p className="text-sm text-stone-600">{config.shipNotice} 발송하면 송장번호를 메일로 보내 드려요.</p>
+    </section>
+  );
 
   return (
-    <main className={styles.page}>
-      <header className={styles.header}>
-        <p className={styles.eyebrow}>주문번호 {order.orderNo}</p>
-        <StatusHeadline status={effective} name={order.customerName} />
+    <main className="px-4 pt-4 pb-12 lg:px-6">
+      <header className="mb-6">
+        <p className="tnum text-sm">주문번호 {order.orderNo}</p>
+        <h1 className="text-[28px] leading-tight font-semibold">{HEADLINE[effective](order.customerName)}</h1>
+        <div className="mt-1 flex flex-wrap items-center gap-x-4 text-sm text-stone-600">
+          <span>입금 안내를 메일로 보냈어요.</span>
+          <button type="button" onClick={() => copy(window.location.href, '이 페이지 링크를')} className="min-h-11 underline underline-offset-4">이 페이지 링크 복사</button>
+        </div>
       </header>
 
-      {effective === 'pending' && (
-        <>
-          <section className={styles.amountCard} aria-labelledby="amount-label">
-            <p id="amount-label" className={styles.label}>
-              입금하실 금액
-            </p>
-            <Amount value={order.amountDue} />
-            <p className={styles.hint}>
-              끝자리까지 정확히 입금해 주셔야 자동으로 확인됩니다.
-            </p>
-            <button
-              type="button"
-              className={styles.primaryButton}
-              onClick={() => copy(String(order.amountDue), '금액')}
-            >
-              금액 복사
-            </button>
-          </section>
+      <div className="grid gap-10 lg:grid-cols-2 lg:gap-16">
+        <div className="space-y-8">
+          {effective === 'pending' && (
+            <>
+              <section aria-label="입금하실 금액" className="space-y-2">
+                <p className="text-base">입금하실 금액</p>
+                <p className="tnum text-[40px] leading-none font-semibold">
+                  {amount.slice(0, -3)}<span className="bg-lime px-1 text-stone-900">{amount.slice(-3)}</span>원
+                </p>
+                <p className="text-sm">끝자리까지 정확히 입금해야 자동으로 확인돼요.</p>
+                <button type="button" onClick={() => copy(String(order.amountDue), '금액을')} className="h-13 w-full bg-lime text-base font-medium text-stone-900">금액 복사</button>
+              </section>
 
-          <section className={styles.card} aria-label="입금 계좌">
-            <dl className={styles.rows}>
-              <Row k="은행" v={config.bank.name} />
-              <Row k="계좌번호" v={config.bank.account} mono />
-              <Row k="예금주" v={config.bank.holder} />
-            </dl>
-            <button
-              type="button"
-              className={styles.secondaryButton}
-              onClick={() => copy(config.bank.account.replace(/-/g, ''), '계좌번호')}
-            >
-              계좌번호 복사
-            </button>
-          </section>
+              <section aria-label="입금 계좌" className="space-y-2">
+                <dl className="space-y-1">
+                  <Row k="은행" v={config.bank.name} />
+                  <Row k="계좌번호" v={config.bank.account} />
+                  <Row k="예금주" v={config.bank.holder} />
+                </dl>
+                <button type="button" disabled={!canCopyAccount} onClick={() => copy(config.bank.account.replace(/-/g, ''), '계좌번호를')} className="h-13 w-full bg-stone-900 text-base font-medium text-white disabled:bg-stone-200 disabled:text-stone-600">계좌번호 복사</button>
+              </section>
 
-          <section className={styles.card} aria-label="입금 기한">
-            <dl className={styles.rows}>
-              <Row k="입금 기한" v={formatDeadline(order.expiresAt)} />
-              <Row k="남은 시간" v={formatRemaining(remainingMs)} mono />
-            </dl>
-          </section>
-
-          <ul className={styles.notes}>
-            <li>
-              입금자명은 주문자명(<strong>{order.customerName}</strong>)과 같게 해 주시면
-              가장 빠르게 확인됩니다.
-            </li>
-            <li>기한이 지나면 주문이 자동 취소되며, 다시 주문해 주셔야 합니다.</li>
-            {order.wantsEscrow && (
-              <li>
-                구매안전서비스(에스크로) 이용을 선택하셨습니다.
-                {config.escrowGuideUrl ? (
-                  <>
-                    {' '}
-                    <a href={config.escrowGuideUrl} target="_blank" rel="noreferrer">
-                      이용 방법 보기
-                    </a>
-                  </>
-                ) : (
-                  ' 이용 방법은 접수 메일로 안내드립니다.'
+              <section aria-label="입금 기한" className="space-y-2">
+                <dl className="space-y-1">
+                  <Row k="입금 기한" v={formatDeadline(order.expiresAt)} />
+                  <Row k="남은 시간" v={formatRemaining(remainingMs)} />
+                </dl>
+                <p className="text-sm text-stone-600">입금자명을 주문자 이름과 같게 하면 가장 빠르게 확인돼요.</p>
+                <p className="text-sm text-stone-600">기한이 지나면 주문이 자동으로 취소돼요.</p>
+                {order.wantsEscrow && (
+                  <p className="text-sm text-stone-600">
+                    구매안전서비스 이용을 선택하셨어요.{' '}
+                    {config.escrowGuideUrl ? <a href={config.escrowGuideUrl} target="_blank" rel="noreferrer" className="underline underline-offset-4">이용 방법 보기</a> : '이용 방법은 접수 메일로 안내해 드려요.'}
+                  </p>
                 )}
-              </li>
-            )}
-          </ul>
-        </>
-      )}
+              </section>
+            </>
+          )}
 
-      {effective === 'paid' && (
-        <section className={styles.card}>
-          <p className={styles.body}>{config.shipNotice}</p>
-          <p className={styles.bodyQuiet}>발송 시 송장번호를 메일로 보내드립니다.</p>
-        </section>
-      )}
+          {effective === 'paid' && <p className="text-base">{order.fulfillment === 'pickup' ? '12/12 현장에서 전달해요. 받을 때 주문번호를 보여 주세요.' : '제작이 끝나면 발송해요.'} 확인 메일을 보내 드렸어요.</p>}
+          {effective === 'needs_review' && <p className="text-base">기한이 지난 뒤 입금이 들어왔어요. 영업일 기준 1일 안에 결과를 메일로 알려 드려요.</p>}
+          {effective === 'expired' && (
+            <>
+              <p className="text-base">주문이 취소되었어요. 이미 입금하셨다면 아래로 알려 주세요. 문의 {config.contact}</p>
+              <Link href="/shop" className="flex h-13 items-center justify-center bg-lime text-base font-medium text-stone-900">다시 주문하기</Link>
+            </>
+          )}
+          {(effective === 'cancelled' || effective === 'refunded') && <p className="text-base">문의 {config.contact}</p>}
+        </div>
 
-      {effective === 'needs_review' && (
-        <section className={styles.card}>
-          <p className={styles.body}>
-            입금 내역을 확인하고 있습니다. 영업일 기준 1일 안에 결과를 메일로 안내드립니다.
-          </p>
-        </section>
-      )}
-
-      {(effective === 'expired' || effective === 'cancelled' || effective === 'refunded') && (
-        <section className={styles.card}>
-          <p className={styles.body}>
-            {effective === 'expired'
-              ? '입금 기한이 지나 주문이 취소되었습니다. 이미 입금하셨다면 아래 연락처로 알려 주세요.'
-              : '취소된 주문입니다.'}
-          </p>
-          <p className={styles.bodyQuiet}>문의: {config.contact}</p>
-        </section>
-      )}
-
-      <section className={styles.card} aria-label="주문 내역">
-        <ul className={styles.items}>
-          {order.items.map((i) => (
-            <li key={`${i.name}-${i.option}-${i.lineTotal}`}>
-              <span>
-                {i.name}
-                <span className={styles.option}>
-                  {[i.option, `${i.qty}개`].filter(Boolean).join(', ')}
-                </span>
-              </span>
-              <span className={styles.mono}>{won(i.lineTotal)}</span>
-            </li>
-          ))}
-        </ul>
-        <dl className={styles.rows}>
-          <Row k="상품 금액" v={won(order.subtotal)} mono />
-          <Row k="배송비" v={won(order.shippingFee)} mono />
-          <Row k="주문 확인용 할인" v={`−${won(order.uniqueDiscount)}`} mono />
-          <Row k="최종 금액" v={won(order.amountDue)} mono strong />
-        </dl>
-        <p className={styles.bodyQuiet}>{config.shipNotice}</p>
-      </section>
-
-      <div className={styles.toast} role="status" aria-live="polite">
-        {toast}
+        {details}
       </div>
+
+      <div role="status" aria-live="polite" className={`fixed inset-x-4 bottom-4 z-20 bg-stone-900 p-3 text-center text-sm text-white lg:left-auto lg:w-80 ${toast ? '' : 'hidden'}`}>{toast}</div>
     </main>
   );
 }
 
-function StatusHeadline({ status, name }: { status: OrderStatus; name: string }) {
-  const text: Record<OrderStatus, string> = {
-    pending: `${name}님, 주문이 접수되었습니다`,
-    paid: '입금이 확인되었습니다',
-    needs_review: '입금을 확인하고 있습니다',
-    expired: '입금 기한이 지났습니다',
-    cancelled: '취소된 주문입니다',
-    refunded: '환불된 주문입니다',
-  };
-  return <h1 className={styles.title}>{text[status]}</h1>;
-}
-
-function Amount({ value }: { value: number }) {
-  // 끝 3자리를 강조해 "정확한 금액"임을 시각적으로 전달
-  const s = value.toLocaleString('ko-KR');
-  const head = s.slice(0, -3);
-  const tail = s.slice(-3);
-  return (
-    <p className={styles.amount}>
-      {head}
-      <span className={styles.amountTail}>{tail}</span>
-      <span className={styles.amountUnit}>원</span>
-    </p>
-  );
-}
-
-function Row({
-  k,
-  v,
-  mono,
-  strong,
-}: {
-  k: string;
-  v: string;
-  mono?: boolean;
-  strong?: boolean;
-}) {
-  return (
-    <div className={styles.row}>
-      <dt>{k}</dt>
-      <dd className={`${mono ? styles.mono : ''} ${strong ? styles.strong : ''}`}>{v}</dd>
-    </div>
-  );
-}
-
 function formatDeadline(iso: string) {
-  return new Intl.DateTimeFormat('ko-KR', {
-    timeZone: 'Asia/Seoul',
-    month: 'long',
-    day: 'numeric',
-    weekday: 'short',
-    hour: '2-digit',
-    minute: '2-digit',
-  }).format(new Date(iso));
+  return new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', month: 'long', day: 'numeric', weekday: 'short', hour: '2-digit', minute: '2-digit' }).format(new Date(iso));
 }
 
 function formatRemaining(ms: number | null) {
-  if (ms === null) return '--:--:--';
-  if (ms <= 0) return '00:00:00';
-  const total = Math.floor(ms / 1000);
-  const h = String(Math.floor(total / 3600)).padStart(2, '0');
-  const m = String(Math.floor((total % 3600) / 60)).padStart(2, '0');
-  const sec = String(total % 60).padStart(2, '0');
-  return `${h}:${m}:${sec}`;
+  if (ms === null) return '';
+  if (ms <= 0) return '기한 지남';
+  const s = Math.floor(ms / 1000);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${pad(Math.floor(s / 3600))}:${pad(Math.floor((s % 3600) / 60))}:${pad(s % 60)}`;
 }

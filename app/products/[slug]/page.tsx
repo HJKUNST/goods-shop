@@ -3,8 +3,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import Footer from '@/components/Footer';
 import Header from '@/components/Header';
-import Locked from '@/components/Locked';
-import SizePicker from '@/components/SizePicker';
+import ProductBuy from '@/components/ProductBuy';
 import { bundlesWith, discount, product, PRODUCTS, won } from '@/lib/catalog';
 
 export const dynamicParams = false;
@@ -40,15 +39,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
             <p className="tnum mt-2 text-xl font-medium">{won(p.price)}</p>
           </div>
 
-          {p.sized && (
-            <div>
-              <p className="text-sm font-semibold">사이즈</p>
-              <SizePicker label={p.name} />
-              <p className="text-sm text-stone-600">사이즈 구성과 치수표는 준비 중이에요. 위 값은 예시예요.</p>
-            </div>
-          )}
-
-          <Locked />
+          <ProductBuy product={p} />
 
           <section>
             <h2 className="mb-1 text-sm font-semibold">이 상품</h2>

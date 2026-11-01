@@ -10,7 +10,7 @@ web
 
 ## Stack
 
-Next.js 16, Supabase Postgres, Cloudflare Workers(OpenNext), Tailwind CSS. 메일은 Resend를 `fetch`로 호출함. PRD와 `DESIGN.md` 기준임. 시연 화면은 Workers에 배포됨. 장바구니, 주문서는 아직 없음.
+Next.js 16, Supabase Postgres, Cloudflare Workers(OpenNext), Tailwind CSS. 메일은 Resend를 `fetch`로 호출함. PRD와 `DESIGN.md` 기준임. 시연 화면은 Workers에 배포됨. 주문은 DB 연결 전까지 접수되지 않음.
 
 ## Users
 

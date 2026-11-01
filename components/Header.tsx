@@ -2,7 +2,9 @@
 
 import Link from 'next/link';
 import { useRef, useState } from 'react';
+import { count } from '@/lib/cart';
 import { BUNDLES, PRODUCTS, won, type Tone } from '@/lib/catalog';
+import { useCart } from './Cart';
 
 const STICKERS = [
   { src: 'sticker-14', w: 'w-36 lg:w-56', pos: 'right-4 bottom-52 lg:left-[52%] lg:top-[12%] lg:right-auto lg:bottom-auto', r: '-6deg', d: '420ms' },
@@ -23,6 +25,7 @@ type Tab = 'info' | 'shop';
 
 export default function Header({ tone = 'dark', overlay = false }: { tone?: Tone; overlay?: boolean }) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const cart = useCart();
   const [tab, setTab] = useState<Tab>('shop');
   const [hover, setHover] = useState(PRODUCTS[3]);
   const close = () => dialog.current?.close();
@@ -40,7 +43,7 @@ export default function Header({ tone = 'dark', overlay = false }: { tone?: Tone
         <Link href="/" aria-label="建明苑 메인으로" className="absolute left-1/2 -translate-x-1/2">
           <img src="/logo.svg" alt="" width="72" height="24" className={tone === 'light' ? 'invert' : ''} />
         </Link>
-        <span className="text-sm">선주문 준비 중</span>
+        <button type="button" onClick={cart.open} className="tnum -m-2 min-h-11 p-2 text-sm">CART ({count(cart.items)})</button>
       </header>
 
       <dialog ref={dialog} className="menu" aria-label="전체 메뉴">

@@ -1,10 +1,8 @@
 'use client';
 
-import { useState } from 'react';
 import { SIZES } from '@/lib/catalog';
 
-export default function SizePicker({ label }: { label: string }) {
-  const [size, setSize] = useState<string | null>(null);
+export default function SizePicker({ label, value, onChange }: { label: string; value: string | undefined; onChange: (size: string) => void }) {
   return (
     <div role="radiogroup" aria-label={`${label} 사이즈`} className="-ml-2 flex gap-1">
       {SIZES.map((s) => (
@@ -12,9 +10,9 @@ export default function SizePicker({ label }: { label: string }) {
           key={s}
           type="button"
           role="radio"
-          aria-checked={size === s}
-          onClick={() => setSize(s)}
-          className={`min-h-11 min-w-11 px-2 text-base ${size === s ? 'font-semibold underline underline-offset-4' : ''}`}
+          aria-checked={value === s}
+          onClick={() => onChange(s)}
+          className={`min-h-11 min-w-11 px-2 text-base ${value === s ? 'font-semibold underline underline-offset-4' : ''}`}
         >
           {s}
         </button>

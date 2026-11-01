@@ -4,7 +4,7 @@ import { supabaseAdmin } from '@/lib/supabase-admin';
 import { getShopConfig, isSaleClosed, PAYMENT_WINDOW_HOURS, SHIPPING_FEE } from '@/lib/config';
 import { ORDER_MAIL_COLUMNS, sendOrderReceived } from '@/lib/mail';
 import { makeOrderNo, makeViewToken, normalizeName, pickUniqueDiscount } from '@/lib/order';
-import { priceCart, type CatalogBundle, type CatalogVariant } from '@/lib/pricing';
+import { priceCart, variantKey, type CatalogBundle, type CatalogVariant } from '@/lib/pricing';
 import { currentUserId } from '@/lib/supabase-auth';
 
 export const runtime = 'nodejs';
@@ -13,8 +13,8 @@ const MAX_ATTEMPTS = 10;
 
 const Qty = z.number().int().min(1).max(20);
 const Line = z.discriminatedUnion('type', [
-  z.object({ type: z.literal('product'), variantId: z.uuid(), qty: Qty }),
-  z.object({ type: z.literal('bundle'), bundleCode: z.string().max(40), qty: Qty, variantIds: z.array(z.uuid()).min(1).max(10) }),
+  z.object({ type: z.literal('product'), slug: z.string().max(60), option: z.string().max(20), qty: Qty }),
+  z.object({ type: z.literal('bundle'), bundleCode: z.string().max(40), qty: Qty, options: z.record(z.string().max(60), z.string().max(20)) }),
 ]);
 
 const Common = z.object({
@@ -40,19 +40,19 @@ const OrderInput = z.discriminatedUnion('fulfillment', [
 
 async function loadCatalog() {
   const [variants, bundles] = await Promise.all([
-    supabaseAdmin.from('variants').select('id, product_id, option_label, price, active, products(name, active)'),
-    supabaseAdmin.from('bundles').select('id, code, name, name_ko, price, active, bundle_slots(product_id)'),
+    supabaseAdmin.from('variants').select('id, option_label, price, active, products(slug, name, active)'),
+    supabaseAdmin.from('bundles').select('id, code, name, name_ko, price, active, bundle_slots(products(slug))'),
   ]);
   if (variants.error) throw variants.error;
   if (bundles.error) throw bundles.error;
 
-  type VariantRow = { id: string; product_id: string; option_label: string; price: number; active: boolean; products: { name: string; active: boolean } | null };
-  type BundleRow = { id: string; code: string; name: string; name_ko: string; price: number; active: boolean; bundle_slots: { product_id: string }[] };
+  type VariantRow = { id: string; option_label: string; price: number; active: boolean; products: { slug: string; name: string; active: boolean } | null };
+  type BundleRow = { id: string; code: string; name: string; name_ko: string; price: number; active: boolean; bundle_slots: { products: { slug: string } | null }[] };
 
   return {
-    variants: new Map<string, CatalogVariant>((variants.data as unknown as VariantRow[]).map((v) => [v.id, {
+    variants: new Map<string, CatalogVariant>((variants.data as unknown as VariantRow[]).map((v) => [variantKey(v.products?.slug ?? '', v.option_label), {
       id: v.id,
-      productId: v.product_id,
+      slug: v.products?.slug ?? '',
       productName: v.products?.name ?? '',
       optionLabel: v.option_label,
       price: v.price,
@@ -64,7 +64,7 @@ async function loadCatalog() {
       label: `${b.name} ${b.name_ko}`,
       price: b.price,
       active: b.active,
-      slotProductIds: b.bundle_slots.map((s) => s.product_id),
+      slotSlugs: b.bundle_slots.map((s) => s.products?.slug ?? ''),
     }])),
   };
 }
