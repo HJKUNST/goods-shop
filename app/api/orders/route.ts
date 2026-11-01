@@ -1,0 +1,157 @@
+import { NextResponse } from 'next/server';
+import { z } from 'zod';
+import { supabaseAdmin } from '@/lib/supabase-admin';
+import { getShopConfig, isSaleClosed, PAYMENT_WINDOW_HOURS, SHIPPING_FEE } from '@/lib/config';
+import { ORDER_MAIL_COLUMNS, sendOrderReceived } from '@/lib/mail';
+import { makeOrderNo, makeViewToken, normalizeName, pickUniqueDiscount } from '@/lib/order';
+import { priceCart, type CatalogBundle, type CatalogVariant } from '@/lib/pricing';
+
+export const runtime = 'nodejs';
+
+const MAX_ATTEMPTS = 10;
+
+const Qty = z.number().int().min(1).max(20);
+const Line = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('product'), variantId: z.uuid(), qty: Qty }),
+  z.object({ type: z.literal('bundle'), bundleCode: z.string().max(40), qty: Qty, variantIds: z.array(z.uuid()).min(1).max(10) }),
+]);
+
+const Common = z.object({
+  lines: z.array(Line).min(1).max(20),
+  customerName: z.string().trim().min(1).max(30),
+  phone: z.string().trim().regex(/^01[016789]-?\d{3,4}-?\d{4}$/, '휴대폰 번호 형식이 올바르지 않습니다.'),
+  email: z.email().max(120),
+  cashReceiptNo: z.string().trim().max(20).optional().default(''),
+  wantsEscrow: z.boolean().default(false),
+  // 필수 동의: 이용약관, 개인정보 수집·이용, 예약판매 공급시기
+  agreeTerms: z.literal(true),
+  agreePrivacy: z.literal(true),
+  agreePreorder: z.literal(true),
+});
+const OrderInput = z.discriminatedUnion('fulfillment', [
+  Common.extend({
+    fulfillment: z.literal('delivery'),
+    zipcode: z.string().trim().regex(/^\d{5}$/, '우편번호는 5자리입니다.'),
+    address: z.string().trim().min(5).max(200),
+  }),
+  Common.extend({ fulfillment: z.literal('pickup') }),
+]);
+
+async function loadCatalog() {
+  const [variants, bundles] = await Promise.all([
+    supabaseAdmin.from('variants').select('id, product_id, option_label, price, active, products(name, active)'),
+    supabaseAdmin.from('bundles').select('id, code, name, name_ko, price, active, bundle_slots(product_id)'),
+  ]);
+  if (variants.error) throw variants.error;
+  if (bundles.error) throw bundles.error;
+
+  type VariantRow = { id: string; product_id: string; option_label: string; price: number; active: boolean; products: { name: string; active: boolean } | null };
+  type BundleRow = { id: string; code: string; name: string; name_ko: string; price: number; active: boolean; bundle_slots: { product_id: string }[] };
+
+  return {
+    variants: new Map<string, CatalogVariant>((variants.data as unknown as VariantRow[]).map((v) => [v.id, {
+      id: v.id,
+      productId: v.product_id,
+      productName: v.products?.name ?? '',
+      optionLabel: v.option_label,
+      price: v.price,
+      active: v.active && v.products?.active === true,
+    }])),
+    bundles: new Map<string, CatalogBundle>((bundles.data as unknown as BundleRow[]).map((b) => [b.code, {
+      id: b.id,
+      code: b.code,
+      label: `${b.name} ${b.name_ko}`,
+      price: b.price,
+      active: b.active,
+      slotProductIds: b.bundle_slots.map((s) => s.product_id),
+    }])),
+  };
+}
+
+export async function POST(req: Request) {
+  if (isSaleClosed()) return NextResponse.json({ error: 'sale_closed' }, { status: 403 });
+
+  // 계좌나 발송일 없이 주문을 받으면 고객이 입금 안내를 볼 수 없으므로 주문 전에 막음
+  try {
+    getShopConfig();
+  } catch (err) {
+    console.error('[orders] shop config missing', err);
+    return NextResponse.json({ error: 'not_configured' }, { status: 503 });
+  }
+
+  let body: unknown;
+  try {
+    body = await req.json();
+  } catch {
+    return NextResponse.json({ error: 'invalid_json' }, { status: 400 });
+  }
+
+  const parsed = OrderInput.safeParse(body);
+  if (!parsed.success) {
+    return NextResponse.json(
+      { error: 'invalid_input', fields: z.flattenError(parsed.error).fieldErrors },
+      { status: 400 },
+    );
+  }
+  const input = parsed.data;
+
+  let catalog;
+  try {
+    catalog = await loadCatalog();
+  } catch (err) {
+    console.error('[orders] catalog lookup failed', err);
+    return NextResponse.json({ error: 'server_error' }, { status: 500 });
+  }
+
+  // 가격은 클라이언트 값을 믿지 않고 DB에서만 가져옴
+  const priced = priceCart(input.lines, catalog.variants, catalog.bundles);
+  if (!priced.ok) return NextResponse.json({ error: priced.error }, { status: 409 });
+
+  const shippingFee = input.fulfillment === 'pickup' ? 0 : SHIPPING_FEE;
+  const base = priced.subtotal + shippingFee;
+  const expiresAt = new Date(Date.now() + PAYMENT_WINDOW_HOURS * 60 * 60 * 1000);
+
+  // 금액이 겹치면(대기 주문 또는 96시간 격리) 23505가 오므로 다른 할인액으로 재시도함
+  for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
+    const discount = pickUniqueDiscount();
+    const orderNo = makeOrderNo();
+    const viewToken = makeViewToken();
+
+    const { data: orderId, error } = await supabaseAdmin.rpc('create_order', {
+      p_order: {
+        order_no: orderNo,
+        view_token: viewToken,
+        customer_name: input.customerName,
+        name_normalized: normalizeName(input.customerName),
+        phone: input.phone.replace(/-/g, ''),
+        email: input.email,
+        fulfillment: input.fulfillment,
+        address: input.fulfillment === 'delivery' ? input.address : null,
+        zipcode: input.fulfillment === 'delivery' ? input.zipcode : null,
+        subtotal: priced.subtotal,
+        shipping_fee: shippingFee,
+        unique_discount: discount,
+        amount_due: base - discount,
+        wants_escrow: input.wantsEscrow,
+        cash_receipt_no: input.cashReceiptNo,
+        expires_at: expiresAt.toISOString(),
+      },
+      p_lines: priced.lines,
+    });
+
+    if (!error) {
+      const { data: order } = await supabaseAdmin.from('orders').select(ORDER_MAIL_COLUMNS).eq('id', orderId).single();
+      if (order) await sendOrderReceived(order);
+      return NextResponse.json({ orderNo, url: `/orders/${orderNo}?t=${viewToken}` }, { status: 201 });
+    }
+
+    if (error.code === '23505') continue;
+    if (error.code === 'GS001') return NextResponse.json({ error: 'too_many_pending' }, { status: 429 });
+
+    console.error('[orders] create_order failed', error);
+    return NextResponse.json({ error: 'server_error' }, { status: 500 });
+  }
+
+  // ponytail: 기본 금액 하나당 96시간에 99건이 한계. 넘으면 다시 시도 안내. 실제로 닿으면 할인 범위를 넓힘
+  return NextResponse.json({ error: 'busy_try_again' }, { status: 503 });
+}
