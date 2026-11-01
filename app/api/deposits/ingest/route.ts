@@ -8,7 +8,7 @@ const MAX_BODY = 2000;
 
 // 문자 본문을 text/plain 또는 {"text": "..."}로 받음. HMAC 가능 여부는 BE-1 결과로 정하며 그전까지 Bearer를 씀
 export async function POST(req: Request) {
-  if (!bearerOk(req, process.env.DEPOSIT_WEBHOOK_TOKEN)) {
+  if (!(await bearerOk(req, process.env.DEPOSIT_WEBHOOK_TOKEN))) {
     return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
   }
 

@@ -6,7 +6,8 @@ import { PGlite } from '@electric-sql/pglite';
 const sql = (f) => readFileSync(new URL(f, import.meta.url), 'utf8');
 
 const db = new PGlite();
-await db.exec('create role anon; create role authenticated; create role service_role;');
+// Supabase에 이미 있는 역할과 auth.users를 흉내 냄
+await db.exec('create role anon; create role authenticated; create role service_role; create schema auth; create table auth.users (id uuid primary key);');
 await db.exec(sql('./schema.sql'));
 await db.exec(sql('./functions.sql'));
 

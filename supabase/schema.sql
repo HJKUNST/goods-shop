@@ -43,6 +43,8 @@ create table bundle_slots (
 
 create table orders (
   id uuid primary key default gen_random_uuid(),
+  -- 카카오 로그인 주문만 값이 있음. 탈퇴해도 거래 기록은 남김
+  user_id uuid references auth.users(id) on delete set null,
   order_no text unique not null,
   view_token text unique not null,
   customer_name text not null,
@@ -63,6 +65,8 @@ create table orders (
   expires_at timestamptz not null,
   paid_at timestamptz,
   admin_note text,
+  lookup_failures int not null default 0,
+  lookup_locked_until timestamptz,
   created_at timestamptz not null default now(),
   constraint orders_amount_due_sum check (amount_due = subtotal + shipping_fee - unique_discount),
   constraint orders_delivery_address check (fulfillment = 'pickup' or (address is not null and zipcode is not null)),
@@ -73,6 +77,7 @@ create table orders (
 create unique index orders_pending_amount_uniq on orders (amount_due) where status = 'pending';
 -- 늦은 입금 조회와 96시간 금액 격리 검사용
 create index orders_amount_created_idx on orders (amount_due, created_at);
+create index orders_user_idx on orders (user_id, created_at desc);
 
 -- 가격이 붙는 단위. 단품은 bundle_id가 없는 줄, 묶음은 1개당 한 줄
 create table order_lines (

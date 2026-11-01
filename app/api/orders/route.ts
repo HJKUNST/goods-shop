@@ -5,6 +5,7 @@ import { getShopConfig, isSaleClosed, PAYMENT_WINDOW_HOURS, SHIPPING_FEE } from 
 import { ORDER_MAIL_COLUMNS, sendOrderReceived } from '@/lib/mail';
 import { makeOrderNo, makeViewToken, normalizeName, pickUniqueDiscount } from '@/lib/order';
 import { priceCart, type CatalogBundle, type CatalogVariant } from '@/lib/pricing';
+import { currentUserId } from '@/lib/supabase-auth';
 
 export const runtime = 'nodejs';
 
@@ -107,6 +108,8 @@ export async function POST(req: Request) {
   const priced = priceCart(input.lines, catalog.variants, catalog.bundles);
   if (!priced.ok) return NextResponse.json({ error: priced.error }, { status: 409 });
 
+  // 로그인했으면 주문을 계정에 연결함. 클라이언트 값이 아니라 검증된 토큰에서만 읽음
+  const userId = await currentUserId();
   const shippingFee = input.fulfillment === 'pickup' ? 0 : SHIPPING_FEE;
   const base = priced.subtotal + shippingFee;
   const expiresAt = new Date(Date.now() + PAYMENT_WINDOW_HOURS * 60 * 60 * 1000);
@@ -119,6 +122,7 @@ export async function POST(req: Request) {
 
     const { data: orderId, error } = await supabaseAdmin.rpc('create_order', {
       p_order: {
+        user_id: userId,
         order_no: orderNo,
         view_token: viewToken,
         customer_name: input.customerName,

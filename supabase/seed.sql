@@ -15,9 +15,9 @@ insert into variants (product_id, option_label, price)
 select p.id, o.label, v.price
 from (values
   ('lectured-by-tee', 35000, true), ('geonmyeongwon-tee', 25000, true),
-  ('one-mind-windbreaker', 47000, true), ('new-world-jacket', 62000, true),
-  ('unofficial-philosopher-cap', 21000, false), ('human-studies-sticker-sheet', 3000, false),
-  ('rebellion-bumper-sticker', 4000, false), ('geonmyeongwon-sticker', 3000, false)
+  ('one-mind-windbreaker', 47000, true), ('new-world-jacket', 57000, true),
+  ('unofficial-philosopher-cap', 21000, false), ('human-studies-sticker-sheet', 2500, false),
+  ('rebellion-bumper-sticker', 3500, false), ('geonmyeongwon-sticker', 2500, false)
 ) as v(slug, price, sized)
 join products p on p.slug = v.slug
 cross join lateral (
@@ -25,13 +25,13 @@ cross join lateral (
 ) o;
 
 insert into bundles (code, name, name_ko, price) values
-  ('AUDIT', 'AUDIT', '청강', 9000),
+  ('AUDIT', 'AUDIT', '청강', 8000),
   ('ELECTIVE', 'ELECTIVE', '교양', 56000),
   ('MAJOR', 'MAJOR', '전공', 73000),
-  ('MAJOR_JACKET', 'MAJOR', '전공 재킷 변경', 88000),
+  ('MAJOR_JACKET', 'MAJOR', '전공 재킷 변경', 83000),
   ('MINOR', 'MINOR', '부전공', 68000),
-  ('MINOR_JACKET', 'MINOR', '부전공 재킷 변경', 83000),
-  ('FULL_CREDIT', 'FULL CREDIT', '전 학점', 143000);
+  ('MINOR_JACKET', 'MINOR', '부전공 재킷 변경', 78000),
+  ('FULL_CREDIT', 'FULL CREDIT', '전 학점', 138000);
 
 insert into bundle_slots (bundle_id, product_id)
 select b.id, p.id

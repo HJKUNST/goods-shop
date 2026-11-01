@@ -1,0 +1,56 @@
+@import 'tailwindcss';
+
+@theme {
+  --font-sans: 'Helvetica Neue', Helvetica, Arial, Pretendard, sans-serif;
+  --color-lime: #b2eb7f;
+  --radius-*: initial;
+  --shadow-*: initial;
+}
+
+html {
+  background: var(--color-stone-50);
+  color: var(--color-stone-900);
+  font-size: 16px;
+  -webkit-text-size-adjust: 100%;
+}
+html:has(dialog[open]) { overflow: hidden; }
+body { min-height: 100dvh; font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
+::selection { background: var(--color-lime); color: var(--color-stone-900); }
+:focus-visible { outline: 2px solid var(--color-stone-900); outline-offset: 2px; }
+.on-dark :focus-visible { outline-color: #fff; }
+a, button { cursor: pointer; }
+button[aria-disabled='true'] { cursor: not-allowed; }
+.tnum { font-variant-numeric: tabular-nums; }
+
+/* 카드 베일: 첫 등장 때 카드마다 지정한 방향으로 한 번 빠짐. JS가 없으면 표시하지 않음 */
+.veil { display: none; position: absolute; inset: 0; z-index: 2; }
+.js .veil { display: block; }
+.veil[data-state='out'] { animation: var(--veil) 620ms cubic-bezier(0.76, 0, 0.24, 1) forwards; }
+.veil[data-state='gone'] { display: none; }
+@keyframes veil-up { to { transform: translateY(-100%); } }
+@keyframes veil-down { to { transform: translateY(100%); } }
+@keyframes veil-left { to { transform: translateX(-100%); } }
+@keyframes veil-right { to { transform: translateX(100%); } }
+
+/* 전체 화면 메뉴 */
+dialog.menu { position: fixed; inset: 0; width: 100%; height: 100dvh; max-width: none; max-height: none; margin: 0; overflow: hidden auto; background: var(--color-stone-50); color: var(--color-stone-900); }
+dialog.menu::backdrop { background: transparent; }
+.menu-wipe { position: fixed; inset: 0; z-index: 30; background: var(--color-lime); pointer-events: none; transform: translateY(100%); }
+dialog[open] .menu-wipe { animation: wipe 760ms cubic-bezier(0.76, 0, 0.24, 1) forwards; }
+@keyframes wipe { 0% { transform: translateY(100%); } 48% { transform: translateY(0); } 100% { transform: translateY(-100%); } }
+.menu-body { opacity: 0; }
+dialog[open] .menu-body { animation: fade 240ms 360ms ease-out forwards; }
+.sticker { opacity: 0; transform: scale(0.6) rotate(var(--r)); }
+dialog[open] .sticker { animation: pop 420ms var(--d) cubic-bezier(0.2, 1.5, 0.4, 1) forwards; }
+@keyframes fade { to { opacity: 1; } }
+@keyframes pop { to { opacity: 1; transform: scale(1) rotate(var(--r)); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .js .veil { display: none; }
+  dialog[open] .menu-wipe { display: none; }
+  .menu-body { opacity: 1; }
+  dialog[open] .menu-body { animation: none; }
+  .sticker { opacity: 1; transform: rotate(var(--r)); }
+  dialog[open] .sticker { animation: none; }
+  html { scroll-behavior: auto; }
+}

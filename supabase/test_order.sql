@@ -33,7 +33,7 @@ create function pg_temp.ord(p_amount int, p_phone text default '01012345678', p_
 $$;
 
 create function pg_temp.lines() returns jsonb language sql as $$
-  select jsonb_build_array(jsonb_build_object('bundle_id', null, 'label', '건명원 스티커', 'qty', 2, 'unit_price', 3000,
+  select jsonb_build_array(jsonb_build_object('bundle_id', null, 'label', '건명원 스티커', 'qty', 2, 'unit_price', 2500,
     'items', jsonb_build_array(jsonb_build_object('variant_id', v.id, 'qty', 2))))
   from variants v join products p on p.id = v.product_id where p.slug = 'geonmyeongwon-sticker';
 $$;
@@ -43,8 +43,8 @@ declare o uuid; o2 uuid; d uuid; r record; m int; v_lines jsonb := pg_temp.lines
 begin
   -- 시드: 묶음가와 낱개 합계가 04 문서와 일치
   for r in select * from (values
-    ('AUDIT', 10000, 9000), ('ELECTIVE', 59000, 56000), ('MAJOR', 75000, 73000), ('MAJOR_JACKET', 90000, 88000),
-    ('MINOR', 71000, 68000), ('MINOR_JACKET', 86000, 83000), ('FULL_CREDIT', 146000, 143000)) as x(code, total, price)
+    ('AUDIT', 8500, 8000), ('ELECTIVE', 58500, 56000), ('MAJOR', 74500, 73000), ('MAJOR_JACKET', 84500, 83000),
+    ('MINOR', 70500, 68000), ('MINOR_JACKET', 80500, 78000), ('FULL_CREDIT', 140500, 138000)) as x(code, total, price)
   loop
     select sum(p) into m from (
       select min(v.price) p from bundle_slots s join bundles b on b.id = s.bundle_id join variants v on v.product_id = s.product_id
@@ -115,7 +115,31 @@ begin
   insert into deposits (source_hash, raw_text, amount) values ('l3', '문자', 20130) returning id into d;
   perform pg_temp.err(format($q$select link_deposit(%L, %L)$q$, o, d), 'GS003', '연결 취소 주문 거부');
 
+  -- 회원 주문: user_id 저장, 탈퇴해도 주문은 남음
+  insert into auth.users (id) values ('00000000-0000-4000-8000-000000000001');
+  o := create_order(pg_temp.ord(20210, '01055550006') || '{"user_id":"00000000-0000-4000-8000-000000000001"}'::jsonb, v_lines);
+  perform pg_temp.ok((select user_id = '00000000-0000-4000-8000-000000000001' from orders where id = o), '회원 주문 user_id 저장');
+  o2 := create_order(pg_temp.ord(20220, '01055550006'), v_lines);
+  perform pg_temp.ok((select user_id is null from orders where id = o2), '비회원 주문 user_id 없음');
+  delete from auth.users where id = '00000000-0000-4000-8000-000000000001';
+  perform pg_temp.ok((select user_id is null from orders where id = o), '탈퇴해도 주문 기록 유지');
+
+  -- 비회원 주문 조회
+  o := create_order(pg_temp.ord(20310, '01012349876'), v_lines);
+  update orders set order_no = 'LOOKUP-1' where id = o;
+  perform pg_temp.ok(lookup_order('LOOKUP-1', '9876') = (select view_token from orders where id = o), '조회 맞으면 토큰');
+  perform pg_temp.ok(lookup_order('LOOKUP-1', '0000') is null, '조회 틀리면 null');
+  perform pg_temp.ok(lookup_order('NOPE', '9876') is null, '조회 없는 주문 null');
+  perform pg_temp.ok((select lookup_failures = 1 from orders where id = o), '조회 실패 횟수 기록');
+  perform lookup_order('LOOKUP-1', '9876');
+  perform pg_temp.ok((select lookup_failures = 0 from orders where id = o), '조회 성공하면 실패 횟수 초기화');
+  for m in 1..5 loop perform lookup_order('LOOKUP-1', '0000'); end loop;
+  perform pg_temp.ok(lookup_order('LOOKUP-1', '9876') is null, '조회 5번 틀리면 맞아도 잠금');
+  update orders set lookup_locked_until = now() - interval '1 minute' where id = o;
+  perform pg_temp.ok(lookup_order('LOOKUP-1', '9876') is not null, '조회 잠금 시간이 지나면 다시 가능');
+
   -- 권한
+  perform pg_temp.err($q$set local role anon; select lookup_order('a', 'b')$q$, '42501', '권한 anon 조회 함수 거부');
   perform pg_temp.err($q$set local role anon; select create_order('{}'::jsonb, '[]'::jsonb)$q$, '42501', '권한 anon 주문 함수 거부');
   perform pg_temp.err($q$set local role anon; select link_deposit(gen_random_uuid(), gen_random_uuid())$q$, '42501', '권한 anon 연결 함수 거부');
   perform pg_temp.err($q$set local role anon; select * from products$q$, '42501', '권한 anon 상품 직접 조회 거부');

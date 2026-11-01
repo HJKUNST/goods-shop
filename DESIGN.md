@@ -1,6 +1,6 @@
 # goods-shop 설계
 
-> 기준일: 2026-11-01 (일). 입력: `굿즈 예약판매 무통장입금 결제 PRD.md`, `goods-shop-payment/`, `04_pricing_bundle_naming.md` v6, `03_launch_plan.md`.
+> 기준일: 2026-11-01 (일). 이전 판: `docs/history/`. 입력: `굿즈 예약판매 무통장입금 결제 PRD.md` v2, `goods-shop-payment/`, `04_pricing_bundle_naming.md` v6, `03_launch_plan.md`.
 > 상태: BE-2~10, FE-3, FE-4, FE-6 코드 완료 (11/1). BE-7은 임시 문자 형식. 실제 스키마는 `supabase/schema.sql`, 4장은 설계 당시 기록임. Supabase에는 아직 적용하지 않음. 결정 대기는 `docs/[PM] 결정안과 직접 처리 항목.md`.
 > 3장과 달라진 점: 관리자 API 대신 서버 액션 `app/admin/actions.ts`를 씀. Basic Auth 환경의 CSRF를 Next의 Origin 검사로 막고 경로를 줄이기 위함. `/api/admin`에는 CSV 내보내기만 있음. 현장 수령 CSV 추가. 파서는 `lib/deposit.ts`, 저장은 `lib/ingest.ts`로 나눔.
 
@@ -9,16 +9,16 @@
 ## 1. 결정 요약
 
 - **프로젝트 위치**: `건명원merch/goods-shop/`. `goods-shop-payment/`의 코드 10개 파일을 이관해 시작함
-- **스택**: PRD대로 Next.js 16 + Supabase + Vercel. 의존성은 `next`, `react`, `@supabase/supabase-js`, `zod`, `server-only`, `tailwindcss`만 사용함. 디자인 기준은 `docs/[DES] Design Brief.md`
+- **스택**: Next.js 16 + Supabase + Cloudflare Workers(OpenNext 어댑터). 11/1 Vercel에서 변경함. 코드 전환 완료 (INF-9). 시연 데이터는 `lib/catalog.ts`이며 실거래 때 DB로 연결함. 의존성은 `next`, `react`, `@supabase/supabase-js`, `@supabase/ssr`, `zod`, `server-only`, `tailwindcss`만 사용함. 디자인 기준은 `docs/[DES] Design Brief.md`
 - **판매 기간**: 11/6 배포, 11/7 공개, 11/21 주문 마감. 입금은 주문 후 24시간까지 받음
 - **기존 코드 상태**: 주문 생성 API, 입금 안내 화면만 있음. `package.json`과 테이블 스키마가 없어 한 번도 실행되지 않은 코드임
 - **일정 전제 변경**: PRD의 주말 이틀 일정은 오늘로 끝남. 남은 기간은 11/1~11/5임
 
 ---
 
-## 2. PRD와 달라지는 점
+## 2. PRD v1과 달라진 점
 
-PRD를 그대로 구현하면 문제가 생기는 항목만 적음.
+PRD v1을 그대로 구현하면 문제가 생기는 항목임. PRD v2에 모두 반영함.
 
 | # | PRD 또는 기존 코드 | 문제 | 설계 결정 |
 |---|---|---|---|
@@ -29,10 +29,10 @@ PRD를 그대로 구현하면 문제가 생기는 항목만 적음.
 | 5 | 파싱 실패 시 원문만 저장 | `deposits.amount`, `received_at`이 `not null`이라 저장이 실패함 | 두 컬럼을 nullable로 변경하고 `match_result = 'parse_failed'` 추가 |
 | 6 | `source_hash`가 파싱 결과 기반 | 파싱 실패 건은 해시를 만들 수 없음 | `sha256(raw_text)`로 변경함. 포워딩 템플릿은 문자 본문만 보내도록 설정함 |
 | 7 | 입금 문자 파싱 | 출금 문자 금액이 대기 주문과 같으면 잘못 확정될 수 있음 | `입금` 키워드가 있는 문자만 처리하고 출금 문자는 저장 없이 200 응답함 |
-| 8 | pg_cron이 만료 처리, 만료 이메일 발송 | pg_cron은 Resend를 호출하지 못함 | pg_cron + pg_net이 `/api/cron/expire`를 10분마다 호출함. 라우트가 상태 변경과 이메일을 함께 처리함 |
+| 8 | pg_cron이 만료 처리, 만료 이메일 발송 | pg_cron은 Resend를 호출하지 못함 | Cloudflare Cron Trigger가 10분마다 `/api/cron/expire`를 실행함. 라우트가 상태 변경과 이메일을 함께 처리함 |
 | 9 | 주문 마감 처리 없음 | 11/21 이후에도 주문이 들어옴 | `SALE_CLOSES_AT` 환경변수를 API에서 검사하고 화면도 닫음 |
 | 10 | CSV는 옵션별 수량만 있음 | 개별 발송에 필요한 주소 목록이 없음 | `?type=shipping` 추가. 셀 첫 글자 `= + - @`는 이스케이프하고 Excel용 BOM을 붙임 |
-| 11 | 관리자는 Supabase Auth | `@supabase/ssr`, 콜백, 로그인 화면이 필요함. PRD도 계정 1개라 개인별 이력 이점이 없음 | HTTPS + `proxy.ts` Basic Auth + 32바이트 랜덤 비밀번호로 대체함 |
+| 11 | 관리자는 Supabase Auth | `@supabase/ssr`, 콜백, 로그인 화면이 필요함. PRD도 계정 1개라 개인별 이력 이점이 없음 | HTTPS + Basic Auth + 32바이트 랜덤 비밀번호로 대체함. OpenNext가 Node Middleware를 지원하지 않아 `middleware.ts`로 둠 |
 | 12 | `orders.deposit_id`와 `deposits.matched_order_id` | 같은 관계를 두 곳에 저장함 | `orders.deposit_id` 삭제 |
 | 13 | `resend` SDK | `fetch` 한 번으로 가능함 | SDK 미설치 |
 | 14 | `payment_method` 컬럼 | 카드 도입 전에는 쓰지 않음 | 보류. 도입 시 컬럼, 유니크 인덱스 조건, `unique_discount` 체크를 함께 변경함 |
@@ -51,6 +51,8 @@ goods-shop/
     shop/page.tsx                 단품·묶음 그리드. 현장 QR 진입점
     products/[slug]/page.tsx      상품 상세: 장바구니, 바로 주문
     bundles/[code]/page.tsx       묶음 상세: 슬롯별 사이즈 선택
+    orders/lookup/, api/orders/lookup/  비회원 주문 조회 (F10)
+    login/, auth/callback/, my/orders/  카카오 로그인과 내 주문 (F13)
     order/page.tsx                주문서: 장바구니(localStorage) 내용을 받아 서버에서 재계산
     orders/[orderNo]/             입금 안내 (이관)
     legal/{terms,refund,privacy}/page.tsx
@@ -58,7 +60,7 @@ goods-shop/
     api/orders/route.ts           (이관 후 수정)
     api/orders/[orderNo]/status/  (이관)
     api/deposits/ingest/route.ts  휴대폰 웹훅
-    api/cron/expire/route.ts      pg_net 호출, Bearer 인증
+    api/cron/expire/route.ts      Cron Trigger가 실행, Bearer 인증
     api/admin/orders/[id]/route.ts
     api/admin/deposits/route.ts   문자 수동 입력
     api/admin/export/route.ts
@@ -67,7 +69,7 @@ goods-shop/
     deposit.ts                    파싱 + 저장 + match_deposit 호출. 웹훅과 수동 입력이 공유
     mail.ts                       fetch로 Resend 호출, 템플릿 3종
     deposit.test.ts               node --test: 이름 정규화, 입금·출금·파싱 실패
-  proxy.ts                        /admin, /api/admin Basic Auth
+  middleware.ts                   /admin, /api/admin Basic Auth
   supabase/
     schema.sql, seed.sql, functions.sql, test_match.sql
 ```
@@ -168,9 +170,9 @@ end if;
 |---|---|
 | 휴대폰 꺼짐, 네트워크 끊김 | 관리자 화면에 마지막 수신 시각 표시. 은행 앱 내역을 붙여넣는 수동 입력 제공 |
 | 입금 문자를 위조해 수신 번호로 보냄 | 수신 번호 비공개, 발신번호 필터. 마플 발주 전 `paid` 합계와 은행 거래내역을 대조함 (PM-7) |
-| 주문 폭주로 금액 슬롯 소진 | 휴대폰 번호당 대기 주문 3건 제한. IP 제한은 Vercel Firewall에 분당 30회로 넉넉히 설정함. 11/7 현장은 같은 와이파이를 쓸 수 있어 낮게 잡으면 원우가 차단됨 |
+| 주문 폭주로 금액 슬롯 소진 | 휴대폰 번호당 대기 주문 3건 제한. IP 제한은 Cloudflare 속도 제한 규칙에 분당 30회로 넉넉히 설정함. 11/7 현장은 같은 와이파이를 쓸 수 있어 낮게 잡으면 원우가 차단됨 |
 | 고유 할인 비용 | 평균 500원/주문. 100건이면 약 5만 원. 수수료 3.3%가 없어져 품목별 20개 기준 132,660원을 아끼므로 순이득임 |
-| 무료 플랜 제약 | Vercel Hobby는 비상업 용도 약관, Supabase Free는 일시정지와 백업 제약이 있음. 판매 전 현재 약관 확인 필요 (INF-1) |
+| 무료 플랜 제약 | Workers Free는 하루 요청 10만 건, 요청당 CPU 10ms임. 초과 요청은 오류 처리되므로 현장 주문 중 대시보드를 확인함. 실패하면 유료 플랜으로 올림. Supabase Free는 일시정지와 백업 제약이 있음. 판매 전 현재 약관 확인 필요 (INF-1) |
 
 ---
 
@@ -238,13 +240,14 @@ end if;
 
 | ID | 할 일 | 기한 | 비고 |
 |---|---|---|---|
-| INF-1 | Vercel·Supabase 플랜 결정 | 11/1 | 5장 무료 플랜 항목 참고 |
+| INF-1 | **호스팅 결정 완료: Cloudflare Workers.** Supabase 플랜은 실거래 전까지 결정. 상업 사용 약관 직접 확인 필요 | 11/1 | 5장 무료 플랜 항목 참고 |
 | INF-2 | 프로젝트 생성, git 초기화, 환경변수 등록 | 11/1 | 현재 git 저장소 아님. `SUPABASE_SERVICE_ROLE_KEY` 등 비밀값은 커밋 금지 |
-| INF-3 | pg_cron + pg_net 10분 주기 등록 | 11/4 | 호출 인증용 비밀값 포함 |
+| INF-3 | Cron Trigger 10분 주기 등록 (`wrangler` 설정). 커스텀 Worker의 `scheduled`에서 만료 처리 실행 | 11/4 | UTC 기준. INF-9 후 |
 | INF-4 | 도메인 연결, Resend 발신 도메인 인증 | 11/3 | DNS 전파 시간을 고려해 먼저 시작함 |
-| INF-5 | Vercel Firewall IP 제한 | 11/4 | 분당 30회 |
+| INF-5 | Cloudflare 속도 제한 규칙 | 11/4 | 분당 30회. 무료 플랜 규칙 수와 기간 조건 확인 필요 |
 | INF-6 | 백업 경로 구성과 복원 1회 확인 | 11/5 | 거래 기록 5년 보존 요건 |
 | INF-7 | 문자 수신 휴대폰 고정: 절전 예외, 전원, 알림 권한 | 11/5 | 11/7~11/22 상시 가동 |
+| INF-9 | **완료 (11/1). 시연 배포: https://goods-shop.hjkunst.workers.dev. `SITE_PASSWORD`로 사이트 전체 Basic Auth, 정적 파일 포함. 실거래 공개 때 비밀값 삭제. gzip 약 1.4MB.** Cloudflare Workers 전환: OpenNext 어댑터와 `wrangler` 설정, `nodejs_compat`, `proxy.ts` 교체, 환경변수 없이도 빌드되도록 Supabase 클라이언트 지연 생성, Worker 크기와 CPU 측정 | 시연 배포 전 | 실패 시 원인과 대안 보고 |
 | INF-8 | 오픈 직전 점검: 운영 환경변수, 테스트 데이터 삭제, 검색 제외 | 11/6 | |
 
 ### 오픈 판정 (11/6)
@@ -258,10 +261,19 @@ end if;
 
 ---
 
+### 11/1 추가 결정
+
+비회원 주문과 카카오 로그인을 함께 제공함 (사용자 결정). 주문 조회를 P0로 올림. 코드 완료, 실제 카카오 로그인은 INF-10 후 확인함.
+
+| ID | 할 일 | 비고 |
+|---|---|---|
+| INF-10 | 카카오 앱 등록, Supabase Kakao 공급자 설정, 환경변수 `SUPABASE_ANON_KEY` | 절차: `docs/[PM] 결정안과 직접 처리 항목.md` 8장 |
+| FE-8 | 주문 조회, 로그인, 내 주문 Figma 반영과 디자인 보정 | 현재 Figma에 없음 |
+
 ## 7. 이번 범위에서 제외
 
 | 제외 | 추가 시점 |
 |---|---|
-| 주문 조회(F10), 알림톡(F11), 현금영수증 내보내기(F12) | 오픈 후 문의량을 보고 결정. 현금영수증 요청값은 저장됨 |
+| 알림톡(F11), 현금영수증 내보내기(F12) | 오픈 후 문의량을 보고 결정. 현금영수증 요청값은 저장됨 |
 | 메일 재발송, 발송 이력 테이블 | 메일 실패가 실제로 반복될 때 |
-| 재고 관리, 회원 기능, 카드 결제 | PRD 비목표 |
+| 재고 관리, 자체 회원가입, 카드 결제 | PRD 비목표 |

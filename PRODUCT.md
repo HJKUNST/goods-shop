@@ -10,7 +10,7 @@ web
 
 ## Stack
 
-Next.js 16, Supabase Postgres, Vercel, Tailwind CSS. 메일은 Resend를 `fetch`로 호출함. PRD와 `DESIGN.md` 기준이며 코드는 아직 없음.
+Next.js 16, Supabase Postgres, Cloudflare Workers(OpenNext), Tailwind CSS. 메일은 Resend를 `fetch`로 호출함. PRD와 `DESIGN.md` 기준임. 시연 화면은 Workers에 배포됨. 장바구니, 주문서는 아직 없음.
 
 ## Users
 
@@ -44,7 +44,7 @@ Next.js 16, Supabase Postgres, Vercel, Tailwind CSS. 메일은 Resend를 `fetch`
 ## Capabilities and Constraints
 
 - 단품 8종, 묶음 5종, `MAJOR`·`MINOR`의 재킷 변경 2종. 가격 기준은 `04` 문서
-- 장바구니 + 바로 주문. 회원 기능, 재고 관리, 카드 결제 없음
+- 장바구니 + 바로 주문. 비회원 주문 + 선택형 카카오 로그인, 주문번호와 휴대폰 뒤 4자리로 주문 조회. 재고 관리, 카드 결제 없음
 - 미정: 사이즈·색상 구성(PM-4), 에스크로 제공 방법(PM-1), 통신판매업 신고와 사업자 정보(PM-2), 입금 계좌(PM-3), 발송일(PM-5), 현장 수령 장소, 문의처, 룩북 촬영일, ABOUT 문안
 
 ## Brand Commitments

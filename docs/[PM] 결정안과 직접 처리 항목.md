@@ -82,15 +82,16 @@
 
 ## 6. INF-1 플랜
 
-**제안: Vercel Pro 1석 + Supabase Pro. 판매 기간 기준 월 약 $45.**
+**결정 (11/01, 사용자): 호스팅은 Cloudflare Workers.** 시연과 실거래에 같은 곳을 씀. 이전의 Vercel 시연 후 전환 결정을 대체함 (`docs/history/`).
 
-| 서비스 | 무료 플랜의 문제 | 제안 | 비용 |
-|---|---|---|---|
-| Vercel | Hobby는 비상업·개인 용도로 제한됨. 판매 사이트는 해당하지 않음 | Pro 1석 | 월 $20 |
-| Supabase | 활동이 적으면 일시 정지되고, 무료 플랜의 백업이 거래 기록 보존 요건에 부족할 수 있음 | Pro | 월 $25 (Micro 크레딧 포함) |
+| 서비스 | 단계 | 플랜 | 비용 | 확인할 것 |
+|---|---|---|---|---|
+| Cloudflare Workers | 시연, 실거래 | Free | $0 | 상업 사용 금지 조항이 없다는 것은 2차 자료 기준임. 주문을 열기 전에 약관을 직접 확인함 |
+| Supabase | 시연 | 사용 안 함 | $0 | |
+| Supabase | 실거래 | Pro 제안 (미결정) | 월 $25 | Free는 일시 정지와 백업 제약이 있어 거래 기록 5년 보존 요건에 부족할 수 있음 |
 
-- 마감과 배송이 끝난 뒤 낮출 수 있음. 그 전에 전체 데이터를 내보내 5년 보관 위치를 정함 (INF-6)
-- `pg_cron`, `pg_net` 사용 가능 여부는 프로젝트 생성 후 확인 필요
+- Workers Free 한도: 하루 요청 10만 건, 요청당 CPU 10ms. CPU가 부족하면 유료 플랜으로 올림
+- 마감과 배송이 끝난 뒤 Supabase를 낮추려면 그 전에 전체 데이터를 내보내 5년 보관 위치를 정함 (INF-6)
 
 ---
 
@@ -100,14 +101,35 @@
 2. SQL 편집기에서 `supabase/schema.sql`, `functions.sql` 순서로 실행
 3. `test_match.sql` 실행. 끝에서 rollback하므로 데이터가 남지 않음
 4. PM-4 반영 후 `seed.sql` 실행, `test_order.sql` 실행
-5. Vercel 프로젝트 생성, `.env.example`의 값 입력
+5. Cloudflare 로그인 (`npx wrangler login`), 비밀값은 `wrangler secret`으로 입력, Cron Trigger 설정
 6. 동시 입금 잠금 확인 (PGlite로는 검증하지 못한 항목)
 
 ---
 
-## 8. 출처
+## 8. 카카오 로그인 설정 (INF-10)
 
-- [Vercel Hobby 플랜](https://vercel.com/docs/plans/hobby)
+Supabase 프로젝트 생성 후 직접 진행함.
+
+1. [Kakao Developers](https://developers.kakao.com)에서 앱 생성
+2. REST API 키의 Kakao Login Redirect URI에 `https://<project-ref>.supabase.co/auth/v1/callback` 입력, Client Secret 활성화
+3. 카카오 로그인 설정에서 State를 켜고, 동의 항목에 `profile_nickname`만 설정
+4. Supabase의 Authentication, Providers, Kakao에 Client ID와 Secret 입력, **Allow users without an email** 켜기
+5. Supabase의 Redirect URL 허용 목록에 `<SITE_URL>/auth/callback` 추가
+6. Publishable(anon) 키를 `SUPABASE_ANON_KEY`로 등록
+
+이메일(`account_email`)은 비즈 앱에서만 받을 수 있어 요청하지 않음. 주문서에서 따로 받음.
+
+확인할 것: 탈퇴 요청 처리 방법, 카카오 앱 검수 조건, 인앱 브라우저 로그인 동작.
+
+---
+
+## 9. 출처
+
+- [Supabase Kakao 로그인](https://supabase.com/docs/guides/auth/social-login/auth-kakao)
+- [Vercel Hobby 플랜](https://vercel.com/docs/plans/hobby) (변경 사유)
+- [OpenNext Cloudflare](https://opennext.js.org/cloudflare)
+- [Cloudflare Workers 제한](https://developers.cloudflare.com/workers/platform/limits/)
+- [Cloudflare Cron Triggers](https://developers.cloudflare.com/workers/configuration/cron-triggers/)
 - [Supabase 프로젝트 일시 정지](https://supabase.com/docs/guides/platform/project-pausing)
 - [Supabase 요금](https://supabase.com/pricing)
 - [토스페이먼츠: 통신판매업 신고 방법](https://www.tosspayments.com/blog/articles/34665)

@@ -5,9 +5,9 @@ import { supabaseAdmin } from '@/lib/supabase-admin';
 
 export const runtime = 'nodejs';
 
-// pg_cron + pg_net이 10분마다 호출함
+// Cron Trigger가 10분마다 실행함 (INF-3)
 export async function POST(req: Request) {
-  if (!bearerOk(req, process.env.CRON_SECRET)) {
+  if (!(await bearerOk(req, process.env.CRON_SECRET))) {
     return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
   }
 

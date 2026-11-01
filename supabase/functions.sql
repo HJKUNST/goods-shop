@@ -118,10 +118,10 @@ begin
   end if;
 
   insert into orders (
-    order_no, view_token, customer_name, name_normalized, phone, email, fulfillment, address, zipcode,
+    user_id, order_no, view_token, customer_name, name_normalized, phone, email, fulfillment, address, zipcode,
     subtotal, shipping_fee, unique_discount, amount_due, wants_escrow, cash_receipt_no, expires_at
   ) values (
-    p_order->>'order_no', p_order->>'view_token', p_order->>'customer_name', p_order->>'name_normalized',
+    (p_order->>'user_id')::uuid, p_order->>'order_no', p_order->>'view_token', p_order->>'customer_name', p_order->>'name_normalized',
     v_phone, p_order->>'email', p_order->>'fulfillment', p_order->>'address', p_order->>'zipcode',
     (p_order->>'subtotal')::int, (p_order->>'shipping_fee')::int, (p_order->>'unique_discount')::int, v_amount,
     coalesce((p_order->>'wants_escrow')::boolean, false), nullif(p_order->>'cash_receipt_no', ''),
@@ -175,7 +175,37 @@ begin
 end;
 $$;
 
+-- 비회원 주문 조회. 맞으면 입금 안내 토큰을 돌려줌. 없는 주문과 틀린 번호를 구분하지 않음.
+-- 주문별로 5번 틀리면 1시간 잠금. 실패 횟수를 저장해야 하므로 예외 대신 null을 돌려줌
+create function lookup_order(p_order_no text, p_phone_last4 text) returns text
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  o orders;
+begin
+  select * into o from orders where order_no = p_order_no for update;
+  if not found or o.lookup_locked_until > now() then
+    return null;
+  end if;
+
+  if right(o.phone, 4) = p_phone_last4 then
+    update orders set lookup_failures = 0, lookup_locked_until = null where id = o.id;
+    return o.view_token;
+  end if;
+
+  update orders
+  set lookup_failures = case when o.lookup_failures >= 4 then 0 else o.lookup_failures + 1 end,
+      lookup_locked_until = case when o.lookup_failures >= 4 then now() + interval '1 hour' end
+  where id = o.id;
+  return null;
+end;
+$$;
+
 revoke all on function create_order(jsonb, jsonb) from public, anon, authenticated;
+revoke all on function lookup_order(text, text) from public, anon, authenticated;
+grant execute on function lookup_order(text, text) to service_role;
 revoke all on function link_deposit(uuid, uuid, boolean) from public, anon, authenticated;
 grant execute on function create_order(jsonb, jsonb) to service_role;
 grant execute on function link_deposit(uuid, uuid, boolean) to service_role;
