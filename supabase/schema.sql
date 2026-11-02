@@ -59,7 +59,7 @@ create table orders (
   unique_discount int not null check (unique_discount between 10 and 990),
   amount_due int not null,
   status order_status not null default 'pending',
-  -- 공동구매 전환으로 사용 중단 (2026-11-01). 값이 들어오지 않음. 보류 해제 시 다시 씀
+  -- 현재 값이 들어오지 않음 (2026-11-01부터). 구매안전서비스와 현금영수증 방식이 정해지면 다시 씀
   wants_escrow boolean not null default false,
   cash_receipt_no text,
   depositor_mismatch boolean not null default false,

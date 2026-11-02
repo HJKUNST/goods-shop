@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { NOTICE } from '@/lib/catalog';
-import { HOST_INFO } from '@/lib/legal';
+import { BUSINESS } from '@/lib/legal';
 
 export default function Footer() {
   return (
@@ -11,7 +11,7 @@ export default function Footer() {
         <Link href="/legal/refund" className="underline underline-offset-4">환불 정책</Link>
         <Link href="/legal/privacy" className="underline underline-offset-4">개인정보처리방침</Link>
       </nav>
-      <p>{HOST_INFO.map(([k, v]) => `${k} ${v}`).join(', ')}</p>
+      <p>{BUSINESS.map(([k, v]) => `${k} ${v}`).join(', ')}</p>
     </footer>
   );
 }

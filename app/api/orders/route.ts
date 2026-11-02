@@ -26,7 +26,7 @@ const Common = z.object({
   customerName: z.string().trim().min(1).max(30),
   phone: z.string().trim().regex(/^01[016789]-?\d{3,4}-?\d{4}$/, '휴대폰 번호 형식이 올바르지 않습니다.'),
   email: z.email().max(120),
-  // 필수 동의: 이용약관, 개인정보 수집·이용, 공동구매 공급시기
+  // 필수 동의: 이용약관, 개인정보 수집·이용, 예약판매 공급시기
   agreeTerms: z.literal(true),
   agreePrivacy: z.literal(true),
   agreePreorder: z.literal(true),

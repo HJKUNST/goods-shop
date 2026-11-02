@@ -45,7 +45,7 @@ Next.js 16, Supabase Postgres, Cloudflare Workers(OpenNext), Tailwind CSS. 메�
 
 - 단품 8종, 묶음 5종, `MAJOR`·`MINOR`의 재킷 변경 2종. 가격 기준은 `04` 문서
 - 장바구니 + 바로 주문. 비회원 주문 + 선택형 카카오 로그인, 주문번호와 휴대폰 뒤 4자리로 주문 조회. 재고 관리, 카드 결제 없음
-- 미정: 사이즈·색상 구성(PM-4), 공동구매 구조의 법적 확인, 전용 입금 계좌(PM-3), 발송일(PM-5), 현장 수령 장소, 룩북 촬영일, ABOUT 문안
+- 미정: 사이즈·색상 구성(PM-4), 사업자 판매 구조의 법적 확인, 사업자 계좌(PM-3), 발송일(PM-5), 현장 수령 장소, 룩북 촬영일, ABOUT 문안
 
 ## Brand Commitments
 

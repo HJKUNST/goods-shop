@@ -174,7 +174,7 @@ export default function OrderForm({ demo, shipNotice }: { demo: boolean; shipNot
           <h2 className="text-base font-semibold">동의</h2>
           {check('agreeTerms', <>이용약관에 동의해요 (<Link href="/legal/terms" target="_blank" className="underline underline-offset-4">보기</Link>)</>)}
           {check('agreePrivacy', <>개인정보 수집과 이용에 동의해요 (<Link href="/legal/privacy" target="_blank" className="underline underline-offset-4">보기</Link>)</>)}
-          {check('agreePreorder', `주문한 수량만 제작하는 공동구매 주문임을 확인했어요. ${shipNotice}`)}
+          {check('agreePreorder', `주문한 수량만 제작하는 예약판매 상품임을 확인했어요. ${shipNotice}`)}
         </section>
       </div>
 

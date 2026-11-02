@@ -5,7 +5,7 @@ import { useState, type FormEvent } from 'react';
 const MESSAGE: Record<string, string> = {
   not_found: '주문을 찾지 못했어요. 주문번호와 휴대폰 번호를 확인해 주세요. 여러 번 틀리면 1시간 동안 조회할 수 없어요.',
   rate_limited: '조회가 많이 들어오고 있어요. 몇 분 뒤 다시 시도해 주세요.',
-  not_configured: '주문 조회는 공동구매가 시작되면 열려요.',
+  not_configured: '주문 조회는 판매가 시작되면 열려요.',
 };
 
 export default function LookupForm() {

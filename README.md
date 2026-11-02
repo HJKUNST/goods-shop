@@ -1,6 +1,6 @@
 # goods-shop
 
-건명원 2026 FALL 굿즈 공동구매 사이트. 무통장입금으로 주문을 받고, 주문마다 다른 금액과 입금 문자를 맞춰 입금을 자동 확인함.
+건명원 2026 FALL 굿즈 선주문 사이트. 무통장입금으로 주문을 받고, 주문마다 다른 금액과 입금 문자를 맞춰 입금을 자동 확인함.
 
 현재 상태: 비밀번호로 잠긴 시연 단계. 실제 주문은 받지 않음. 시연 주소: https://goods-shop.hjkunst.workers.dev
 
@@ -41,7 +41,7 @@ npm run cf:deploy
 | 내용 | 위치 |
 |---|---|
 | 주문 기간, 발송일, 수령 장소, 공개 상태 | `lib/schedule.ts` |
-| 주최, 문의처, 약관 문안 | `lib/legal.ts` |
+| 판매자 정보, 문의처, 약관 문안 | `lib/legal.ts` |
 | 화면의 상품과 가격 | `lib/catalog.ts` |
 | 주문에 쓰는 상품과 가격 | `supabase/seed.sql` (`lib/catalog.ts`와 같아야 하며 테스트가 대조함) |
 | 은행별 입금 문자 형식 | `lib/deposit.ts`의 `BANK_PARSERS`, 환경변수 `BANK_SMS_FORMAT` |

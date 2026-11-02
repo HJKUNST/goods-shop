@@ -27,7 +27,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
             <button className="h-13 w-full bg-[#FEE500] text-base font-medium text-stone-900">카카오로 계속하기</button>
           </form>
         ) : (
-          <p className="bg-stone-100 p-4 text-sm">로그인은 공동구매가 시작되면 열려요.</p>
+          <p className="bg-stone-100 p-4 text-sm">로그인은 판매가 시작되면 열려요.</p>
         )}
         <p className="mt-6 text-sm"><Link href="/orders/lookup" className="underline underline-offset-4">로그인 없이 주문 조회</Link></p>
       </main>

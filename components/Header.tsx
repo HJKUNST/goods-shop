@@ -52,7 +52,7 @@ export default function Header({ tone = 'dark', overlay = false }: { tone?: Tone
         <div className="menu-wipe" aria-hidden="true" />
         <div className="menu-body relative flex min-h-dvh flex-col">
           <nav className="grid h-14 grid-cols-[1fr_1fr_1fr_auto] items-center px-4 lg:grid-cols-4 lg:px-6">
-            <button type="button" className={`text-left ${tabClass(tab === 'info')}`} aria-pressed={tab === 'info'} onClick={() => setTab('info')}>공동구매</button>
+            <button type="button" className={`text-left ${tabClass(tab === 'info')}`} aria-pressed={tab === 'info'} onClick={() => setTab('info')}>판매 안내</button>
             <button type="button" className={`text-left ${tabClass(tab === 'shop')}`} aria-pressed={tab === 'shop'} onClick={() => setTab('shop')}>SHOP</button>
             <Link href="/about" className="text-base" onClick={close}>ABOUT</Link>
             <button type="button" onClick={close} className="-m-2 justify-self-end p-2">

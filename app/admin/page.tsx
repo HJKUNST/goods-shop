@@ -41,7 +41,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       <h1>주문 관리</h1>
       {m && <p role="status"><strong>{m}</strong></p>}
       <p>
-        마지막 문자 수신: <strong>{last.data ? at(last.data.created_at) : '아직 없음'}</strong>. 공동구매 기간에 오래 끊겨 있으면 문자 전달 휴대폰을 확인하세요.
+        마지막 문자 수신: <strong>{last.data ? at(last.data.created_at) : '아직 없음'}</strong>. 판매 기간에 오래 끊겨 있으면 문자 전달 휴대폰을 확인하세요.
       </p>
       <p>
         내려받기: <a href="/api/admin/export?type=items">발주 수량</a> <a href="/api/admin/export?type=shipping">택배 목록</a> <a href="/api/admin/export?type=pickup">현장 수령 목록</a>
