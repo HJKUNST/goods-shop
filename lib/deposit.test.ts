@@ -64,3 +64,23 @@ test('날짜가 없거나 잘못되면 비움', () => {
   assert.equal(dep('입금 3,000원 김철수').receivedAt, null);
   assert.equal(dep('13/40 12:00 입금 3,000원 김철수').receivedAt, null);
 });
+
+const KB = '[Web발신]\n[KB]11/02 20:41\n123456**234\n김희주\n입금\n1\n잔액11';
+const kb = (s: string) => parseDepositSms(s, now, 'kb');
+
+test('국민은행 실제 문자를 읽음', () => {
+  assert.deepEqual(kb(KB), {
+    kind: 'deposit', amount: 1, name: '김희주', nameNormalized: '김희주', receivedAt: '2026-11-02T11:41:00.000Z',
+  });
+  assert.equal((kb(KB.replace('\n1\n', '\n32,190\n')) as { amount: number }).amount, 32190);
+  assert.equal((kb(KB.replace('입금', '전자금융입금')) as { amount: number }).amount, 1);
+});
+
+test('국민은행 출금과 광고는 무시하고 이상한 입금은 확인 큐로 보냄', () => {
+  assert.equal(kb(KB.replace('입금', '출금')).kind, 'ignore');
+  assert.equal(kb('[KB] 이벤트 안내').kind, 'ignore');
+  assert.equal(kb(KB.replace('입금', '입금취소')).kind, 'failed');
+  assert.equal(kb(KB.replace('\n1\n', '\n일\n')).kind, 'failed');
+  assert.equal(kb(KB.replace('\n1\n', '\n0\n')).kind, 'failed');
+  assert.equal(kb(KB.replace('[KB]', '')).kind, 'failed');
+});
