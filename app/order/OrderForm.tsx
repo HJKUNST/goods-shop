@@ -152,7 +152,7 @@ export default function OrderForm({ demo, shipNotice }: { demo: boolean; shipNot
               <button key={k} type="button" role="radio" aria-checked={how === k} onClick={() => setHow(k)} className={`min-h-11 text-base ${how === k ? 'font-semibold underline underline-offset-4' : ''}`}>{l}</button>
             ))}
           </div>
-          {how === 'pickup' && <p className="text-sm text-stone-600">12/12 현장에서 받아요. {PICKUP_PLACE}. 받을 때 주문번호를 보여 주세요.</p>}
+          {how === 'pickup' && <p className="text-sm text-stone-600">12/12 현장에서 받아요. {PICKUP_PLACE} 받을 때 주문번호를 보여 주세요.</p>}
           {how === 'delivery' && isStickersOnly(items) && (
             <p className="text-sm text-stone-600">스티커만 주문한다면 현장 수령으로 배송비 {won(SHIPPING_FEE)}을 아낄 수 있어요.</p>
           )}
