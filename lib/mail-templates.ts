@@ -37,11 +37,11 @@ function build(subject: string, lines: string[], url: string, amount?: number): 
 export function orderReceivedMail(o: MailOrder, c: MailConfig): Mail {
   return build(`[건명원 2026 FALL] 주문 접수 ${o.orderNo}. ${won(o.amountDue)} 입금해 주세요`, [
     `${o.customerName}님, 주문이 접수되었어요.`,
-    `입금하실 금액: ${won(o.amountDue)}. 끝자리까지 정확히 입금해 주세요.`,
+    `입금하실 금액: ${won(o.amountDue)}`,
     `주문번호: ${o.orderNo}`,
     `계좌: ${c.bank.name} ${c.bank.account} (예금주 ${c.bank.holder})`,
     `입금 기한: ${deadline(o.expiresAt)}`,
-    `입금자명을 주문자 이름과 같게 하면 가장 빠르게 확인돼요.`,
+    `입금자명을 ${o.customerName}(으)로 해 주세요. 금액과 입금자명으로 입금을 확인해요.`,
     c.shipNotice,
     `문의: ${c.contact}`,
   ], o.guideUrl, o.amountDue);
@@ -59,7 +59,8 @@ export function paidMail(o: MailOrder, c: MailConfig): Mail {
 export function orderReceivedSms(o: MailOrder, c: MailConfig): string {
   return [
     `[건명원 2026 FALL] 주문 접수 ${o.orderNo}`,
-    `입금액 ${won(o.amountDue)} (끝자리까지 정확히)`,
+    `입금액 ${won(o.amountDue)}`,
+    `입금자명 ${o.customerName}`,
     `${c.bank.name} ${c.bank.account}`,
     `예금주 ${c.bank.holder}`,
     `기한 ${deadline(o.expiresAt)}`,

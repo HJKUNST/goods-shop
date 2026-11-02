@@ -159,7 +159,7 @@ export default function OrderForm({ demo, shipNotice }: { demo: boolean; shipNot
         </section>
 
         <section className="space-y-5">
-          <Field name="customerName" label="이름" error={errors.customerName} help="입금자명과 같으면 가장 빨리 확인돼요."><input {...input('customerName')} autoComplete="name" maxLength={30} /></Field>
+          <Field name="customerName" label="이름" error={errors.customerName} help="입금할 때 이 이름을 입금자명으로 써 주세요."><input {...input('customerName')} autoComplete="name" maxLength={30} /></Field>
           <Field name="phone" label="휴대폰 번호" error={errors.phone}><input {...input('phone')} type="tel" inputMode="tel" autoComplete="tel" /></Field>
           <Field name="email" label="이메일" error={errors.email} help="입금 안내를 메일로 보내 드려요."><input {...input('email')} type="email" autoComplete="email" maxLength={120} /></Field>
           {how === 'delivery' && (
@@ -193,7 +193,7 @@ export default function OrderForm({ demo, shipNotice }: { demo: boolean; shipNot
           <div className="flex justify-between"><dt>배송비</dt><dd>{won(fee)}</dd></div>
           <div className="flex justify-between text-base font-semibold"><dt>합계</dt><dd>{won(sub + fee)}</dd></div>
         </dl>
-        <p className="text-sm text-stone-600">주문하면 주문 확인용 할인이 붙어 입금액이 조금 줄어요. 정확한 금액은 다음 화면에서 보여 드려요.</p>
+        <p className="text-sm text-stone-600">입금은 주문자 이름으로 해 주세요. 금액과 입금자명으로 입금을 확인해요.</p>
         {formError && <p role="alert" className="text-sm font-medium">{formError}</p>}
         <button disabled={busy} className="h-13 w-full bg-lime text-base font-medium text-stone-900 disabled:bg-stone-200 disabled:text-stone-600">{busy ? '주문하는 중' : '주문하고 입금 안내 받기'}</button>
         {demo && <p className="text-sm text-stone-600">시연 중이라 주문이 접수되지 않고, 입금 안내 예시 화면으로 이동해요.</p>}

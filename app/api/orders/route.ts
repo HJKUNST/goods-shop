@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { supabaseAdmin } from '@/lib/supabase-admin';
 import { getShopConfig, isSaleClosed, PAYMENT_WINDOW_HOURS, SHIPPING_FEE } from '@/lib/config';
 import { ORDER_MAIL_COLUMNS, sendOrderReceived } from '@/lib/mail';
-import { makeOrderNo, makeViewToken, normalizeName, pickUniqueDiscount } from '@/lib/order';
+import { makeOrderNo, makeViewToken, normalizeName } from '@/lib/order';
 import { priceCart, variantKey, type CatalogBundle, type CatalogVariant } from '@/lib/pricing';
 import { clientKey, hitLimit } from '@/lib/rate-limit';
 import { currentUserId } from '@/lib/supabase-auth';
@@ -120,9 +120,8 @@ export async function POST(req: Request) {
   const base = priced.subtotal + shippingFee;
   const expiresAt = new Date(Date.now() + PAYMENT_WINDOW_HOURS * 60 * 60 * 1000);
 
-  // 금액이 겹치면(대기 주문 또는 96시간 격리) 23505가 오므로 다른 할인액으로 재시도함
+  // 주문번호가 겹치면 23505가 오므로 새 번호로 재시도함. 금액은 정가 그대로이고 입금은 금액 + 입금자명으로 매칭함
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
-    const discount = pickUniqueDiscount();
     const orderNo = makeOrderNo();
     const viewToken = makeViewToken();
 
@@ -140,8 +139,8 @@ export async function POST(req: Request) {
         zipcode: input.fulfillment === 'delivery' ? input.zipcode : null,
         subtotal: priced.subtotal,
         shipping_fee: shippingFee,
-        unique_discount: discount,
-        amount_due: base - discount,
+        unique_discount: 0,
+        amount_due: base,
         expires_at: expiresAt.toISOString(),
       },
       p_lines: priced.lines,
@@ -160,6 +159,5 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: 'server_error' }, { status: 500 });
   }
 
-  // ponytail: 기본 금액 하나당 96시간에 99건이 한계. 넘으면 다시 시도 안내. 실제로 닿으면 할인 범위를 넓힘
   return NextResponse.json({ error: 'busy_try_again' }, { status: 503 });
 }

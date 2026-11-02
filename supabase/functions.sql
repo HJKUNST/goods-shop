@@ -1,10 +1,10 @@
--- 입금 매칭. 금액이 1차 키, 이름은 보조 신호임.
+-- 입금 매칭. 금액과 입금자명을 함께 봄 (2026-11-02부터 고유 할인 없음, 같은 금액의 대기 주문이 여럿일 수 있음)
 --
--- 1. 대기 주문 금액 일치 + 이름 일치           -> paid, exact
--- 2. 대기 주문 금액 일치 + 이름 불일치         -> paid + depositor_mismatch, amount_only
+-- 1. 금액이 같은 대기 주문 중 이름 일치가 정확히 1건       -> paid, exact
+-- 2. 이름 일치는 없고 금액이 같은 대기 주문이 1건뿐       -> paid + depositor_mismatch, amount_only
 --    단, 72시간 안에 만료된 같은 금액 주문이 있으면 그 주문의 늦은 입금일 수 있어 확정하지 않음 -> unmatched
--- 3. 대기 일치 없음 + 72시간 내 만료 주문 1건  -> needs_review, late_expired
--- 4. 그 외                                     -> unmatched (확인 큐)
+-- 3. 금액이 같은 대기 주문 없음 + 72시간 내 만료 주문 중 이름 일치 1건 (없으면 만료 주문 자체가 1건) -> needs_review, late_expired
+-- 4. 그 외 (이름 일치 2건 이상, 이름 불일치인데 대기 주문 2건 이상 등) -> unmatched (확인 큐)
 -- 금액을 읽지 못한 문자                        -> parse_failed
 --
 -- 크론이 아직 돌지 않아 기한이 지난 pending 주문도 1, 2로 처리함. 금액이 회수되기 전이라 대상이 하나임.
@@ -26,9 +26,11 @@ set search_path = public
 as $$
 declare
   d deposits;
-  o orders;
   v_received timestamptz;
   v_late uuid[];
+  v_late_named uuid[];
+  v_pending uuid[];
+  v_named uuid[];
   v_result text := 'unmatched';
   v_order_id uuid;
 begin
@@ -54,27 +56,33 @@ begin
       for update
     ) s;
 
-    select * into o from orders
-    where status = 'pending' and amount_due = d.amount
-    for update;
+    select array_agg(id) into v_pending from (
+      select id from orders where status = 'pending' and amount_due = d.amount for update
+    ) s;
+    select array_agg(id) into v_named from orders
+    where id = any(v_pending) and deposit_name_matches(name_normalized, d.name_normalized);
 
-    if found then
-      if deposit_name_matches(o.name_normalized, d.name_normalized) then
-        v_result := 'exact';
-      elsif v_late is null then
-        v_result := 'amount_only';
-      end if;
+    if cardinality(v_named) = 1 then
+      v_result := 'exact';
+      v_order_id := v_named[1];
+    elsif v_named is null and cardinality(v_pending) = 1 and v_late is null then
+      v_result := 'amount_only';
+      v_order_id := v_pending[1];
+    end if;
 
-      if v_result <> 'unmatched' then
-        update orders
-        set status = 'paid', paid_at = now(), depositor_mismatch = (v_result = 'amount_only')
-        where id = o.id;
-        v_order_id := o.id;
+    if v_order_id is not null then
+      update orders
+      set status = 'paid', paid_at = now(), depositor_mismatch = (v_result = 'amount_only')
+      where id = v_order_id;
+    elsif v_pending is null then
+      select array_agg(id) into v_late_named from orders
+      where id = any(v_late) and deposit_name_matches(name_normalized, d.name_normalized);
+      v_order_id := case when cardinality(v_late_named) = 1 then v_late_named[1]
+                         when cardinality(v_late) = 1 then v_late[1] end;
+      if v_order_id is not null then
+        update orders set status = 'needs_review' where id = v_order_id;
+        v_result := 'late_expired';
       end if;
-    elsif cardinality(v_late) = 1 then
-      update orders set status = 'needs_review' where id = v_late[1];
-      v_result := 'late_expired';
-      v_order_id := v_late[1];
     end if;
   end if;
 
@@ -91,7 +99,7 @@ revoke all on function match_deposit(uuid) from public, anon, authenticated;
 grant execute on function match_deposit(uuid) to service_role;
 
 -- 주문 생성. 금액은 라우트가 서버에서 계산해 넘김.
--- 23505: 금액 겹침(대기 주문 유니크 인덱스 또는 96시간 격리). 라우트가 다른 할인액으로 재시도함
+-- 23505: 주문번호 겹침. 라우트가 새 번호로 재시도함
 -- GS001: 휴대폰 번호당 대기 주문 3건 초과
 create function create_order(p_order jsonb, p_lines jsonb) returns uuid
 language plpgsql
@@ -110,11 +118,6 @@ begin
 
   if (select count(*) from orders where phone = v_phone and status = 'pending' and expires_at > now()) >= 3 then
     raise exception 'too many pending orders' using errcode = 'GS001';
-  end if;
-
-  -- 늦은 입금 대상(입금 기한 24 + 늦은 입금 72)의 금액을 다른 주문에 다시 쓰지 않음
-  if exists (select 1 from orders where amount_due = v_amount and created_at > now() - interval '96 hours') then
-    raise exception 'amount in quarantine' using errcode = '23505';
   end if;
 
   insert into orders (

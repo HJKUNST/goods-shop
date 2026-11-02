@@ -20,11 +20,6 @@ export function normalizeName(raw: string): string {
     .replace(/님$/u, '');
 }
 
-/** 주문 확인용 고유 할인액: 10원 단위 10~990원 */
-export function pickUniqueDiscount(): number {
-  return randomInt(1, 100) * 10;
-}
-
 const ORDER_NO_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // 헷갈리는 0/O, 1/I 제외
 
 /** 예: 1106-7K3Q (KST 기준 월일) */

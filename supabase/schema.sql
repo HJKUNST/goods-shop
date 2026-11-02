@@ -56,7 +56,8 @@ create table orders (
   zipcode text,
   subtotal int not null check (subtotal > 0),
   shipping_fee int not null check (shipping_fee >= 0),
-  unique_discount int not null check (unique_discount between 10 and 990),
+  -- 2026-11-02부터 0. 금액 + 입금자명으로 매칭함. 컬럼은 이전 주문 기록용으로 남김
+  unique_discount int not null check (unique_discount between 0 and 990),
   amount_due int not null,
   status order_status not null default 'pending',
   -- 현재 값이 들어오지 않음 (2026-11-01부터). 구매안전서비스와 현금영수증 방식이 정해지면 다시 씀
@@ -74,9 +75,7 @@ create table orders (
   constraint orders_pickup_free check (fulfillment = 'delivery' or shipping_fee = 0)
 );
 
--- 대기 중 주문의 입금액은 서로 겹칠 수 없음
-create unique index orders_pending_amount_uniq on orders (amount_due) where status = 'pending';
--- 늦은 입금 조회와 96시간 금액 격리 검사용
+-- 입금 매칭과 늦은 입금 조회용. 같은 금액의 대기 주문이 여럿일 수 있음
 create index orders_amount_created_idx on orders (amount_due, created_at);
 create index orders_user_idx on orders (user_id, created_at desc);
 

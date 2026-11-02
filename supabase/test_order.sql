@@ -67,13 +67,7 @@ begin
   o2 := create_order(pg_temp.ord(20020, '01099990001', 'pickup'), v_lines);
   perform pg_temp.ok((select address is null and shipping_fee = 0 from orders where id = o2), '현장 수령 주문 저장');
 
-  perform pg_temp.err(format($q$select create_order(pg_temp.ord(20010, '01099990002'), %L::jsonb)$q$, v_lines), '23505', '대기 주문과 같은 금액 거부');
-
-  -- 96시간 격리: 만료, 취소, 입금 완료 뒤에도 같은 금액을 재사용하지 않음
-  update orders set status = 'expired' where id = o;
-  perform pg_temp.err(format($q$select create_order(pg_temp.ord(20010, '01099990003'), %L::jsonb)$q$, v_lines), '23505', '만료 주문 금액 96시간 격리');
-  update orders set created_at = now() - interval '97 hours' where id = o;
-  perform pg_temp.ok(create_order(pg_temp.ord(20010, '01099990003'), v_lines) is not null, '96시간이 지나면 금액 재사용 가능');
+  perform pg_temp.ok(create_order(pg_temp.ord(20010, '01099990002'), v_lines) is not null, '대기 주문과 같은 금액도 허용');
 
   -- 번호당 3건
   perform create_order(pg_temp.ord(20030, '01055550000'), v_lines);

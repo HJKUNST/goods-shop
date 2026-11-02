@@ -9,7 +9,6 @@ export type GuideOrder = {
   customerName: string;
   subtotal: number;
   shippingFee: number;
-  uniqueDiscount: number;
   amountDue: number;
   status: OrderStatus;
   expiresAt: string;
@@ -112,10 +111,8 @@ export default function DepositGuide({ order, config, token, preview = false }: 
       <dl className="space-y-1">
         <Row k="상품 금액" v={won(order.subtotal)} />
         <Row k={order.fulfillment === 'pickup' ? '배송비 (현장 수령)' : '배송비'} v={won(order.shippingFee)} />
-        <Row k="주문 확인용 할인" v={`−${won(order.uniqueDiscount)}`} />
         <Row k="최종 금액" v={won(order.amountDue)} strong />
       </dl>
-      <p className="text-sm text-stone-600">주문 확인용 할인은 입금자를 금액으로 찾아내기 위해 주문마다 다르게 붙는 금액이에요.</p>
       <p className="text-sm text-stone-600">{config.shipNotice}</p>
     </section>
   );
@@ -138,9 +135,9 @@ export default function DepositGuide({ order, config, token, preview = false }: 
               <section aria-label="입금하실 금액" className="space-y-2">
                 <p className="text-base">입금하실 금액</p>
                 <p className="tnum text-[40px] leading-none font-semibold">
-                  {amount.slice(0, -3)}<span className="bg-lime px-1 text-stone-900">{amount.slice(-3)}</span>원
+                  {amount}원
                 </p>
-                <p className="text-sm">끝자리까지 정확히 입금해야 자동으로 확인돼요.</p>
+                <p className="text-sm">입금자명을 <strong className="bg-lime px-1 font-semibold text-stone-900">{order.customerName}</strong>(으)로 해 주세요. 금액과 입금자명이 모두 맞아야 자동으로 확인돼요.</p>
                 <button type="button" onClick={() => copy(String(order.amountDue), '금액을')} className="h-13 w-full bg-lime text-base font-medium text-stone-900">금액 복사</button>
               </section>
 
@@ -162,7 +159,7 @@ export default function DepositGuide({ order, config, token, preview = false }: 
                   <Row k="입금 기한" v={formatDeadline(order.expiresAt)} />
                   <Row k="남은 시간" v={formatRemaining(remainingMs)} />
                 </dl>
-                <p className="text-sm text-stone-600">입금자명을 주문자 이름과 같게 하면 가장 빠르게 확인돼요.</p>
+                <p className="text-sm text-stone-600">다른 이름으로 입금했다면 문의처로 알려 주세요.</p>
                 <p className="text-sm text-stone-600">기한이 지나면 주문이 자동으로 취소돼요.</p>
               </section>
             </>

@@ -32,7 +32,7 @@ export default async function Preview({ searchParams }: { searchParams: Promise<
         token=""
         config={{ bank: { name: NONE, account: NONE, holder: NONE }, shipNotice: SHIP_NOTICE, contact: CONTACT, tossBank: null }}
         order={{
-          orderNo: '1107-A2B3', customerName: '(주문자)', subtotal: 75500, shippingFee: 3000, uniqueDiscount: 320, amountDue: 78180,
+          orderNo: '1107-A2B3', customerName: '(주문자)', subtotal: 75500, shippingFee: 3000, amountDue: 78500,
           status: state, expiresAt, fulfillment: 'delivery',
           items: [
             { name: 'MAJOR 전공', option: '建明苑 TEE M, ONE MIND WINDBREAKER L, 建明苑 STICKER (예시)', qty: 1, lineTotal: 73000 },

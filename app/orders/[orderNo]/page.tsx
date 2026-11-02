@@ -48,7 +48,7 @@ export default async function OrderPage({
   const { data } = await supabaseAdmin
     .from('orders')
     .select(
-      'order_no, customer_name, subtotal, shipping_fee, unique_discount, amount_due, status, expires_at, fulfillment, order_lines(label, qty, unit_price, bundle_id, order_items(variants(option_label, products(name))))',
+      'order_no, customer_name, subtotal, shipping_fee, amount_due, status, expires_at, fulfillment, order_lines(label, qty, unit_price, bundle_id, order_items(variants(option_label, products(name))))',
     )
     .eq('order_no', orderNo)
     .eq('view_token', t)
@@ -62,7 +62,6 @@ export default async function OrderPage({
     customerName: row.customer_name,
     subtotal: row.subtotal,
     shippingFee: row.shipping_fee,
-    uniqueDiscount: row.unique_discount,
     amountDue: row.amount_due,
     status: effectiveStatus(row.status, row.expires_at),
     expiresAt: row.expires_at,

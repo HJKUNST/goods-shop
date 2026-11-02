@@ -98,8 +98,8 @@ begin
 
   o := pg_temp.mk_order('김철수', 10230, 'expired', now() - interval '1 hour');
   o2 := pg_temp.mk_order('이영희', 10230, 'expired', now() - interval '2 hours');
-  d := pg_temp.mk_dep(10230, '김철수');
-  perform pg_temp.ok(match_deposit(d) = 'unmatched', '3 후보가 둘이면 고르지 않음');
+  d := pg_temp.mk_dep(10230, '박민수');
+  perform pg_temp.ok(match_deposit(d) = 'unmatched', '3 후보가 둘이고 이름 일치가 없으면 고르지 않음');
   perform pg_temp.ok(pg_temp.st(o) = 'expired' and pg_temp.st(o2) = 'expired', '3 후보 둘 다 그대로');
 
   -- 규칙 4
@@ -119,7 +119,7 @@ begin
   perform pg_temp.ok(pg_temp.st(o) = 'cancelled', '4 취소 주문은 그대로');
 
   -- 늦은 입금 재배정: 만료된 A의 금액이 B에게 배정된 뒤 A가 입금한 경우
-  -- 96시간 격리가 막는 상황이지만, 격리가 뚫려도 B가 자동 확정되면 안 됨
+  -- B가 이름 불일치 입금으로 자동 확정되면 안 됨
   o := pg_temp.mk_order('이민수', 10410, 'expired', now() - interval '1 hour');
   o2 := pg_temp.mk_order('박영희', 10410);
   d := pg_temp.mk_dep(10410, '이민수');
@@ -136,6 +136,35 @@ begin
   o2 := pg_temp.mk_order('박영희', 10420);
   d := pg_temp.mk_dep(10420, '다른이름');
   perform pg_temp.ok(match_deposit(d) = 'amount_only', '재배정 72시간이 지난 만료 주문은 막지 않음');
+
+  -- 같은 금액의 대기 주문이 여럿 (2026-11-02부터 고유 할인 없음)
+  o := pg_temp.mk_order('김철수', 10810); o2 := pg_temp.mk_order('이영희', 10810);
+  d := pg_temp.mk_dep(10810, '이영희');
+  perform pg_temp.ok(match_deposit(d) = 'exact', '같은 금액 이름으로 한 건을 고름');
+  perform pg_temp.ok(pg_temp.st(o2) = 'paid' and pg_temp.st(o) = 'pending', '같은 금액 고른 주문만 paid');
+  perform pg_temp.ok(pg_temp.dep_order(d) = o2, '같은 금액 고른 주문과 연결');
+  d := pg_temp.mk_dep(10810, '김철수');
+  perform pg_temp.ok(match_deposit(d) = 'exact', '같은 금액 남은 주문도 이름으로 확정');
+
+  o := pg_temp.mk_order('김철수', 10820); o2 := pg_temp.mk_order('이영희', 10820);
+  d := pg_temp.mk_dep(10820, '박민수');
+  perform pg_temp.ok(match_deposit(d) = 'unmatched', '같은 금액 이름 불일치면 확인 큐');
+  perform pg_temp.ok(pg_temp.st(o) = 'pending' and pg_temp.st(o2) = 'pending', '같은 금액 이름 불일치면 둘 다 pending');
+
+  o := pg_temp.mk_order('김철수', 10830); o2 := pg_temp.mk_order('김철수', 10830);
+  d := pg_temp.mk_dep(10830, '김철수');
+  perform pg_temp.ok(match_deposit(d) = 'unmatched', '같은 금액 같은 이름 둘이면 확인 큐');
+  perform pg_temp.ok(pg_temp.dep_order(d) is null, '같은 금액 같은 이름은 연결하지 않음');
+
+  o := pg_temp.mk_order('김철수', 10840); o2 := pg_temp.mk_order('김철', 10840);
+  d := pg_temp.mk_dep(10840, '김철');
+  perform pg_temp.ok(match_deposit(d) = 'unmatched', '같은 금액 앞부분 일치가 둘이면 확인 큐');
+
+  o := pg_temp.mk_order('김철수', 10850, 'expired', now() - interval '1 hour');
+  o2 := pg_temp.mk_order('이영희', 10850, 'expired', now() - interval '2 hours');
+  d := pg_temp.mk_dep(10850, '이영희');
+  perform pg_temp.ok(match_deposit(d) = 'late_expired', '같은 금액 만료 주문 둘 중 이름 일치를 고름');
+  perform pg_temp.ok(pg_temp.st(o2) = 'needs_review' and pg_temp.st(o) = 'expired', '같은 금액 이름 일치 만료 주문만 needs_review');
 
   -- 멱등성
   o := pg_temp.mk_order('김철수', 10510); d := pg_temp.mk_dep(10510, '이영희');
@@ -177,11 +206,8 @@ begin
   perform pg_temp.ok(pg_temp.st(o) = 'cancelled', '전이 needs_review -> cancelled 허용');
 
   -- 제약
-  o := pg_temp.mk_order('a', 10710);
-  perform pg_temp.err($q$select pg_temp.mk_order('b', 10710)$q$, '23505', '제약 대기 주문 금액 중복 거부');
-  update orders set status = 'expired' where id = o;
-  o2 := pg_temp.mk_order('b', 10710);
-  perform pg_temp.ok(pg_temp.st(o2) = 'pending', '제약 만료되면 인덱스에서 금액이 풀림');
+  o := pg_temp.mk_order('a', 10710); o2 := pg_temp.mk_order('b', 10710);
+  perform pg_temp.ok(pg_temp.st(o2) = 'pending', '제약 대기 주문 금액 중복 허용');
 
   perform pg_temp.err($q$insert into orders (order_no, view_token, customer_name, name_normalized, phone, email, fulfillment, subtotal, shipping_fee, unique_discount, amount_due, expires_at)
     values ('n1','v1','a','a','0','e','delivery',10000,3000,10,12990,now())$q$, '23514', '제약 택배는 주소 필수');
@@ -193,7 +219,7 @@ begin
   perform pg_temp.err($q$insert into orders (order_no, view_token, customer_name, name_normalized, phone, email, address, zipcode, subtotal, shipping_fee, unique_discount, amount_due, expires_at)
     values ('n4','v4','a','a','0','e','x','00000',10000,3000,10,13000,now())$q$, '23514', '제약 금액 합계 불일치 거부');
   perform pg_temp.err($q$insert into orders (order_no, view_token, customer_name, name_normalized, phone, email, address, zipcode, subtotal, shipping_fee, unique_discount, amount_due, expires_at)
-    values ('n5','v5','a','a','0','e','x','00000',10000,3000,5,12995,now())$q$, '23514', '제약 할인 범위 밖 거부');
+    values ('n5','v5','a','a','0','e','x','00000',10000,3000,1000,12000,now())$q$, '23514', '제약 할인 범위 밖 거부');
 
   -- 권한
   perform pg_temp.ok((select count(*) = 9 and bool_and(relrowsecurity) from pg_class c join pg_namespace n on n.oid = c.relnamespace
