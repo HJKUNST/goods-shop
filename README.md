@@ -2,7 +2,9 @@
 
 건명원 2026 FALL 굿즈 선주문 사이트. 무통장입금으로 주문을 받고, 주문마다 다른 금액과 입금 문자를 맞춰 입금을 자동 확인함.
 
-현재 상태: 비밀번호로 잠긴 시연 단계. 실제 주문은 받지 않음. 시연 주소: https://goods-shop.hjkunst.workers.dev
+판매자: 뮤트 랩스 (사업자 판매, 통신판매업 신고 면제, 구매안전서비스 가입). 입금 계좌: 국민은행.
+
+현재 상태: 비밀번호로 잠긴 단계. Supabase 연결과 국민은행 문자 파서까지 배포함 (2026-11-02). 주소: https://goods-shop.hjkunst.workers.dev
 
 ## 스택
 
@@ -35,6 +37,65 @@ npm run cf:deploy
 `wrangler.jsonc`의 진입점은 `custom-worker.ts`이고, 만료 처리 Cron을 10분마다 실행함. 비밀값은 저장소에 넣지 않고 `.env.example`의 이름으로 Cloudflare에 등록함. 설정 순서는 `docs/[PM] 결정안과 직접 처리 항목.md` 7장에 있음.
 
 `SUPABASE_URL`을 넣으면 시연 모드가 꺼지므로 마지막에 넣음.
+
+## 주문과 입금 흐름
+
+```mermaid
+sequenceDiagram
+    actor C as 구매자
+    participant S as 사이트 (Workers)
+    participant DB as Supabase
+    participant B as 국민은행
+    participant P as 판매자 아이폰 (단축어)
+    actor A as 관리자
+
+    C->>S: 주문서 제출
+    S->>DB: 주문 저장, 고유 금액 부여 (10원~990원 할인)
+    S-->>C: 입금 안내 화면, 접수 메일 (문자는 Solapi 설정 시)
+    C->>B: 안내 금액을 끝자리까지 입금
+    B-->>P: 입금 문자 (1644-9999)
+    P->>S: POST /api/deposits/ingest (Bearer 토큰)
+    S->>S: 문자 파싱 (BANK_SMS_FORMAT=kb)
+    S->>DB: match_deposit: 금액으로 대기 주문과 연결
+    alt 금액이 맞는 주문 있음
+        DB-->>S: exact 또는 amount_only (이름 불일치 표시)
+        S-->>C: 입금 확인 메일 (문자는 Solapi 설정 시)
+    else 연결 안 됨 또는 파싱 실패
+        S-->>A: 관리자 화면 확인 대기 목록
+        A->>DB: 직접 연결 또는 문자 직접 입력
+    end
+    Note over S,DB: Cron 10분마다: 24시간 지난 미입금 주문 취소, 취소 메일
+```
+
+## 구매자 안내
+
+| 시점 | 화면 | 메일 (Resend) | 문자 (Solapi) |
+|---|---|---|---|
+| 주문 접수 | 입금 안내 화면: 금액, 계좌, 기한 | 금액, 계좌, 기한, 주문 링크 | 금액, 계좌, 기한, 주문 링크. 하루 `SMS_DAILY_LIMIT`건까지 |
+| 입금 확인 | 주문 링크에서 상태 확인 | 입금 확인 | 입금 확인과 주문 링크 |
+| 기한 만료 | 주문 링크에서 상태 확인 | 주문 취소 안내 | 보내지 않음 |
+
+문자는 `SOLAPI_API_KEY`, `SOLAPI_API_SECRET`, `SMS_FROM` 셋이 모두 있어야 나감. 2026-11-02 기준 등록 전이므로 메일만 나감. 메일과 문자가 실패해도 주문과 입금 처리는 되돌리지 않음.
+
+## 시스템 구성
+
+```mermaid
+flowchart LR
+    C[구매자 브라우저] --> W[Cloudflare Workers<br/>Next.js OpenNext]
+    W --> DB[(Supabase Postgres)]
+    W --> R[Resend 메일]
+    W -.선택.-> SM[Solapi 문자]
+    K[Kakao 로그인] -.선택.-> W
+    BK[국민은행 입금 문자] --> PH[판매자 아이폰<br/>단축어 자동화] --> W
+    CR[Cron 10분] --> W
+    AD[관리자 /admin] --> W
+```
+
+| 항목 | 값과 위치 |
+|---|---|
+| 입금 문자 형식 | `BANK_SMS_FORMAT=kb`. 원문 형식: `[KB]날짜 시각`, 계좌, 이름, 입금, 금액, 잔액이 한 줄씩. `lib/deposit.ts` |
+| 문자 전달 | 아이폰 단축어: 메시지 자동화 (보낸 사람 1644-9999, `입금` 포함) → URL 콘텐츠 가져오기 POST, 본문 JSON `{"text": 메시지}` |
+| 인증 | 문자 수신은 `DEPOSIT_WEBHOOK_TOKEN`, Cron은 `CRON_SECRET`, 관리자는 `ADMIN_PASSWORD`. 사이트 비밀번호와 별개 |
 
 ## 값을 바꾸는 곳
 
