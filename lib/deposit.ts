@@ -12,8 +12,18 @@ const AMOUNT_BEFORE = /([\d,]+)\s*원\s*입금/g;
 const DATE = /(\d{1,2})[\/.-](\d{1,2})\s+(\d{1,2}):(\d{2})/;
 const NOT_A_NAME = /잔액|누적|계좌|\d|[\/:*\[\]]/;
 
-export function parseDepositSms(raw: string, now = new Date()): ParsedSms {
-  const text = raw.normalize('NFC');
+type BankParser = (text: string, now: Date) => ParsedSms;
+
+// 은행이 정해지면 실제 문자 샘플로 함수와 테스트를 추가하고 BANK_SMS_FORMAT에 키를 넣음
+const BANK_PARSERS: Record<string, BankParser> = { generic: parseGeneric };
+
+// 설정이 잘못되면 입금을 잃지 않도록 failed로 보내 확인 큐에 남김
+export function parseDepositSms(raw: string, now = new Date(), format = 'generic'): ParsedSms {
+  if (!Object.hasOwn(BANK_PARSERS, format)) return { kind: 'failed' };
+  return BANK_PARSERS[format](raw.normalize('NFC'), now);
+}
+
+function parseGeneric(text: string, now: Date): ParsedSms {
   // 통장 이름의 입출금은 입금도 출금도 아니고, 잔액은 입금액이 아님
   const body = text.replaceAll('입출금', '').replace(/잔액\s*:?\s*[\d,]+\s*원?/g, '');
 

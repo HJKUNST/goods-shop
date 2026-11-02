@@ -138,7 +138,20 @@ begin
   update orders set lookup_locked_until = now() - interval '1 minute' where id = o;
   perform pg_temp.ok(lookup_order('LOOKUP-1', '9876') is not null, '조회 잠금 시간이 지나면 다시 가능');
 
+  -- 속도 제한
+  perform pg_temp.ok(hit_rate_limit('t:a', 2, 600), '속도 제한 1번째 통과');
+  perform pg_temp.ok(hit_rate_limit('t:a', 2, 600), '속도 제한 2번째 통과');
+  perform pg_temp.ok(not hit_rate_limit('t:a', 2, 600), '속도 제한 초과 거부');
+  perform pg_temp.ok(hit_rate_limit('t:b', 2, 600), '속도 제한 키별로 따로 셈');
+  update rate_limits set window_start = window_start - interval '1 hour' where key = 't:a';
+  perform pg_temp.ok(hit_rate_limit('t:a', 2, 600), '속도 제한 창이 지나면 다시 통과');
+  update rate_limits set window_start = now() - interval '3 days' where key = 't:b';
+  perform hit_rate_limit('t:c', 2, 600);
+  perform pg_temp.ok(not exists (select 1 from rate_limits where key = 't:b'), '오래된 카운터 삭제');
+
   -- 권한
+  perform pg_temp.err($q$set local role anon; select hit_rate_limit('a', 1, 60)$q$, '42501', '권한 anon 속도 제한 함수 거부');
+  perform pg_temp.err($q$set local role anon; select * from rate_limits$q$, '42501', '권한 anon 카운터 직접 조회 거부');
   perform pg_temp.err($q$set local role anon; select lookup_order('a', 'b')$q$, '42501', '권한 anon 조회 함수 거부');
   perform pg_temp.err($q$set local role anon; select create_order('{}'::jsonb, '[]'::jsonb)$q$, '42501', '권한 anon 주문 함수 거부');
   perform pg_temp.err($q$set local role anon; select link_deposit(gen_random_uuid(), gen_random_uuid())$q$, '42501', '권한 anon 연결 함수 거부');

@@ -13,7 +13,6 @@ export type GuideOrder = {
   amountDue: number;
   status: OrderStatus;
   expiresAt: string;
-  wantsEscrow: boolean;
   fulfillment: string;
   items: { name: string; option: string; qty: number; lineTotal: number }[];
 };
@@ -22,7 +21,7 @@ type Config = {
   bank: { name: string; account: string; holder: string };
   shipNotice: string;
   contact: string;
-  escrowGuideUrl: string | null;
+  tossBank: string | null;
 };
 
 const POLL_MS = 10_000;
@@ -117,7 +116,7 @@ export default function DepositGuide({ order, config, token, preview = false }: 
         <Row k="최종 금액" v={won(order.amountDue)} strong />
       </dl>
       <p className="text-sm text-stone-600">주문 확인용 할인은 입금자를 금액으로 찾아내기 위해 주문마다 다르게 붙는 금액이에요.</p>
-      <p className="text-sm text-stone-600">{config.shipNotice} 발송하면 송장번호를 메일로 보내 드려요.</p>
+      <p className="text-sm text-stone-600">{config.shipNotice}</p>
     </section>
   );
 
@@ -152,6 +151,10 @@ export default function DepositGuide({ order, config, token, preview = false }: 
                   <Row k="예금주" v={config.bank.holder} />
                 </dl>
                 <button type="button" disabled={!canCopyAccount} onClick={() => copy(config.bank.account.replace(/-/g, ''), '계좌번호를')} className="h-13 w-full bg-stone-900 text-base font-medium text-white disabled:bg-stone-200 disabled:text-stone-600">계좌번호 복사</button>
+                {config.tossBank && (
+                  // ponytail: 토스 공식 문서가 없는 링크임. 실기기 확인 전에는 TOSS_BANK_NAME을 비워 둠. 금액이 안 채워질 때를 대비해 먼저 복사함
+                  <a href={`supertoss://send?bank=${encodeURIComponent(config.tossBank)}&accountNo=${encodeURIComponent(config.bank.account.replace(/-/g, ''))}&amount=${order.amountDue}`} onClick={() => copy(String(order.amountDue), '금액을')} className="flex h-13 w-full items-center justify-center bg-stone-200 text-base font-medium text-stone-900 lg:hidden">토스로 보내기</a>
+                )}
               </section>
 
               <section aria-label="입금 기한" className="space-y-2">
@@ -161,12 +164,6 @@ export default function DepositGuide({ order, config, token, preview = false }: 
                 </dl>
                 <p className="text-sm text-stone-600">입금자명을 주문자 이름과 같게 하면 가장 빠르게 확인돼요.</p>
                 <p className="text-sm text-stone-600">기한이 지나면 주문이 자동으로 취소돼요.</p>
-                {order.wantsEscrow && (
-                  <p className="text-sm text-stone-600">
-                    구매안전서비스 이용을 선택하셨어요.{' '}
-                    {config.escrowGuideUrl ? <a href={config.escrowGuideUrl} target="_blank" rel="noreferrer" className="underline underline-offset-4">이용 방법 보기</a> : '이용 방법은 접수 메일로 안내해 드려요.'}
-                  </p>
-                )}
               </section>
             </>
           )}

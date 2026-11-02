@@ -1,4 +1,5 @@
 // 시연 단계의 상품 데이터. 가격과 구성은 04_pricing_bundle_naming.md와 supabase/seed.sql과 같음.
+import { LIVE } from './schedule.ts';
 // 실거래로 넘어갈 때 DB에서 읽도록 바꿈. 이미지와 글자색(tone)은 룩북 교체 시 여기만 고침.
 export type Tone = 'dark' | 'light'; // 사진 위 글자색. dark = stone-900, light = 흰색
 export type Shot = { src: string; alt: string; tone: Tone; view: string };
@@ -135,4 +136,4 @@ export const discount = (o: BundleOption) => `${(((o.total - o.price) / o.total)
 export const SIZES = ['S', 'M', 'L', 'XL'];
 export const STICKER_SLUGS = ['human-studies-sticker-sheet', 'rebellion-bumper-sticker', 'geonmyeongwon-sticker'];
 export const SHIPPING_FEE = 3000;
-export const NOTICE = '시연용 사이트예요. 아직 주문을 받지 않아요. 이미지는 시안이라 실물과 다를 수 있어요.';
+export const NOTICE = `${LIVE ? '' : '시연용 사이트예요. 아직 주문을 받지 않아요. '}이미지는 시안이라 실물과 다를 수 있어요.`;

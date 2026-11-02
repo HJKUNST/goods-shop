@@ -1,3 +1,4 @@
+import { SHIP_NOTICE } from '@/lib/schedule';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -49,7 +50,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
 
           <section>
             <h2 className="mb-1 text-sm font-semibold">수령</h2>
-            <p className="text-sm">발송일 (미정). 배송비는 주문당 3,000원, 12/12 현장 수령은 무료예요.</p>
+            <p className="text-sm">{SHIP_NOTICE} 배송비는 주문당 3,000원, 12/12 현장 수령은 무료예요.</p>
           </section>
 
           {bundles.length > 0 && (

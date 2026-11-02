@@ -209,3 +209,23 @@ grant execute on function lookup_order(text, text) to service_role;
 revoke all on function link_deposit(uuid, uuid, boolean) from public, anon, authenticated;
 grant execute on function create_order(jsonb, jsonb) to service_role;
 grant execute on function link_deposit(uuid, uuid, boolean) to service_role;
+
+-- 고정 창 카운터. 한도 안이면 true. Workers의 메모리나 지역별 카운터로는 전체 합계를 셀 수 없어 DB에서 셈
+create function hit_rate_limit(p_key text, p_limit int, p_window_seconds int) returns boolean
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v_window timestamptz := to_timestamp(floor(extract(epoch from now()) / p_window_seconds) * p_window_seconds);
+  v_count int;
+begin
+  delete from rate_limits where window_start < now() - interval '2 days';
+  insert into rate_limits (key, window_start) values (p_key, v_window)
+  on conflict (key, window_start) do update set count = rate_limits.count + 1
+  returning count into v_count;
+  return v_count <= p_limit;
+end $$;
+
+revoke all on function hit_rate_limit(text, int, int) from public, anon, authenticated;
+grant execute on function hit_rate_limit(text, int, int) to service_role;

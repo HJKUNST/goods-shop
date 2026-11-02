@@ -196,8 +196,8 @@ begin
     values ('n5','v5','a','a','0','e','x','00000',10000,3000,5,12995,now())$q$, '23514', '제약 할인 범위 밖 거부');
 
   -- 권한
-  perform pg_temp.ok((select count(*) = 8 and bool_and(relrowsecurity) from pg_class c join pg_namespace n on n.oid = c.relnamespace
-    where n.nspname = 'public' and c.relkind = 'r'), '권한 테이블 8개 모두 RLS 켜짐');
+  perform pg_temp.ok((select count(*) = 9 and bool_and(relrowsecurity) from pg_class c join pg_namespace n on n.oid = c.relnamespace
+    where n.nspname = 'public' and c.relkind = 'r'), '권한 테이블 9개 모두 RLS 켜짐');
   perform pg_temp.err($q$set local role anon; select * from orders$q$, '42501', '권한 anon 주문 조회 거부');
   perform pg_temp.err($q$set local role anon; select * from deposits$q$, '42501', '권한 anon 입금 조회 거부');
   perform pg_temp.err($q$set local role authenticated; select * from orders$q$, '42501', '권한 authenticated 주문 조회 거부');

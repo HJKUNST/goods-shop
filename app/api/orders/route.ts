@@ -5,11 +5,15 @@ import { getShopConfig, isSaleClosed, PAYMENT_WINDOW_HOURS, SHIPPING_FEE } from 
 import { ORDER_MAIL_COLUMNS, sendOrderReceived } from '@/lib/mail';
 import { makeOrderNo, makeViewToken, normalizeName, pickUniqueDiscount } from '@/lib/order';
 import { priceCart, variantKey, type CatalogBundle, type CatalogVariant } from '@/lib/pricing';
+import { clientKey, hitLimit } from '@/lib/rate-limit';
 import { currentUserId } from '@/lib/supabase-auth';
 
 export const runtime = 'nodejs';
 
 const MAX_ATTEMPTS = 10;
+// 11/7 현장은 같은 와이파이의 IP 하나로 몰릴 수 있어 넉넉히 둠. 문자 비용은 lib/mail.ts의 하루 상한이 막음
+const ORDERS_PER_IP = 60;
+const ORDERS_WINDOW_SECONDS = 600;
 
 const Qty = z.number().int().min(1).max(20);
 const Line = z.discriminatedUnion('type', [
@@ -22,9 +26,7 @@ const Common = z.object({
   customerName: z.string().trim().min(1).max(30),
   phone: z.string().trim().regex(/^01[016789]-?\d{3,4}-?\d{4}$/, '휴대폰 번호 형식이 올바르지 않습니다.'),
   email: z.email().max(120),
-  cashReceiptNo: z.string().trim().max(20).optional().default(''),
-  wantsEscrow: z.boolean().default(false),
-  // 필수 동의: 이용약관, 개인정보 수집·이용, 예약판매 공급시기
+  // 필수 동의: 이용약관, 개인정보 수집·이용, 공동구매 공급시기
   agreeTerms: z.literal(true),
   agreePrivacy: z.literal(true),
   agreePreorder: z.literal(true),
@@ -96,6 +98,10 @@ export async function POST(req: Request) {
   }
   const input = parsed.data;
 
+  if (!(await hitLimit(clientKey('order', req), ORDERS_PER_IP, ORDERS_WINDOW_SECONDS))) {
+    return NextResponse.json({ error: 'rate_limited' }, { status: 429 });
+  }
+
   let catalog;
   try {
     catalog = await loadCatalog();
@@ -136,8 +142,6 @@ export async function POST(req: Request) {
         shipping_fee: shippingFee,
         unique_discount: discount,
         amount_due: base - discount,
-        wants_escrow: input.wantsEscrow,
-        cash_receipt_no: input.cashReceiptNo,
         expires_at: expiresAt.toISOString(),
       },
       p_lines: priced.lines,

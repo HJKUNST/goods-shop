@@ -22,7 +22,6 @@ type Row = {
   amount_due: number;
   status: OrderStatus;
   expires_at: string;
-  wants_escrow: boolean;
   fulfillment: string;
   order_lines: {
     label: string;
@@ -49,7 +48,7 @@ export default async function OrderPage({
   const { data } = await supabaseAdmin
     .from('orders')
     .select(
-      'order_no, customer_name, subtotal, shipping_fee, unique_discount, amount_due, status, expires_at, wants_escrow, fulfillment, order_lines(label, qty, unit_price, bundle_id, order_items(variants(option_label, products(name))))',
+      'order_no, customer_name, subtotal, shipping_fee, unique_discount, amount_due, status, expires_at, fulfillment, order_lines(label, qty, unit_price, bundle_id, order_items(variants(option_label, products(name))))',
     )
     .eq('order_no', orderNo)
     .eq('view_token', t)
@@ -67,7 +66,6 @@ export default async function OrderPage({
     amountDue: row.amount_due,
     status: effectiveStatus(row.status, row.expires_at),
     expiresAt: row.expires_at,
-    wantsEscrow: row.wants_escrow,
     fulfillment: row.fulfillment,
     items: row.order_lines.map((l) => ({
       name: l.label,

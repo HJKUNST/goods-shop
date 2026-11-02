@@ -1,4 +1,6 @@
 import 'server-only';
+import { CONTACT } from './legal';
+import { SHIP_NOTICE } from './schedule';
 
 function required(name: string): string {
   const v = process.env[name];
@@ -15,6 +17,12 @@ export function isSaleClosed(now = new Date()): boolean {
   return Number.isNaN(closesAt.getTime()) || now >= closesAt;
 }
 
+// 날짜 없이 주문을 받지 않음
+function shipNotice(): string {
+  if (SHIP_NOTICE.includes('미정')) throw new Error('lib/schedule.ts의 주문 기간과 발송일이 없습니다.');
+  return SHIP_NOTICE;
+}
+
 export function getShopConfig() {
   return {
     bank: {
@@ -22,9 +30,9 @@ export function getShopConfig() {
       account: required('BANK_ACCOUNT'),
       holder: required('BANK_HOLDER'),
     },
-    shipNotice: required('SHIP_NOTICE'), // 예약 마감일과 발송 예정일을 구체적 날짜로 씀
-    contact: required('CONTACT_TEXT'),
-    escrowGuideUrl: process.env.ESCROW_GUIDE_URL || null,
+    shipNotice: shipNotice(),
+    contact: CONTACT,
+    tossBank: process.env.TOSS_BANK_NAME || null, // 토스 링크에 넣는 은행 이름. 비우면 버튼을 숨김
   };
 }
 

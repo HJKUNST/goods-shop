@@ -6,6 +6,7 @@ import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { DIRECT_KEY, readDirect, useCart } from '@/components/Cart';
 import { isStickersOnly, lineDetails, linePrice, lineTitle, subtotal, toApiLines, type CartItem } from '@/lib/cart';
 import { SHIPPING_FEE, won } from '@/lib/catalog';
+import { PICKUP_PLACE } from '@/lib/schedule';
 
 const PHONE = /^01[016789]-?\d{3,4}-?\d{4}$/;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -14,9 +15,10 @@ const API_ERROR: Record<string, string> = {
   sale_closed: '주문이 마감되었어요.',
   not_configured: '지금은 주문을 받을 수 없어요. 잠시 후 다시 시도해 주세요.',
   too_many_pending: '입금을 기다리는 주문이 이미 3건 있어요. 입금하거나 기한이 지난 뒤 다시 주문해 주세요.',
+  rate_limited: '주문이 많이 들어오고 있어요. 몇 분 뒤 다시 시도해 주세요.',
   busy_try_again: '주문이 몰리고 있어요. 잠시 후 다시 시도해 주세요.',
-  unavailable_variant: '판매하지 않는 상품이 담겨 있어요. 장바구니를 확인해 주세요.',
-  unavailable_bundle: '판매하지 않는 묶음이 담겨 있어요. 장바구니를 확인해 주세요.',
+  unavailable_variant: '지금 주문할 수 없는 상품이 담겨 있어요. 장바구니를 확인해 주세요.',
+  unavailable_bundle: '지금 주문할 수 없는 묶음이 담겨 있어요. 장바구니를 확인해 주세요.',
   invalid_bundle_slots: '묶음 구성이 맞지 않아요. 삭제한 뒤 다시 담아 주세요.',
 };
 
@@ -97,8 +99,6 @@ export default function OrderForm({ demo, shipNotice }: { demo: boolean; shipNot
           email: v('email'),
           fulfillment: how,
           ...(how === 'delivery' ? { zipcode: v('zipcode'), address: v('address') } : {}),
-          cashReceiptNo: v('cashReceiptNo'),
-          wantsEscrow: f.get('wantsEscrow') === 'on',
           agreeTerms: true,
           agreePrivacy: true,
           agreePreorder: true,
@@ -152,7 +152,7 @@ export default function OrderForm({ demo, shipNotice }: { demo: boolean; shipNot
               <button key={k} type="button" role="radio" aria-checked={how === k} onClick={() => setHow(k)} className={`min-h-11 text-base ${how === k ? 'font-semibold underline underline-offset-4' : ''}`}>{l}</button>
             ))}
           </div>
-          {how === 'pickup' && <p className="text-sm text-stone-600">12/12 현장에서 받아요. 장소 (미정). 받을 때 주문번호를 보여 주세요.</p>}
+          {how === 'pickup' && <p className="text-sm text-stone-600">12/12 현장에서 받아요. {PICKUP_PLACE}. 받을 때 주문번호를 보여 주세요.</p>}
           {how === 'delivery' && isStickersOnly(items) && (
             <p className="text-sm text-stone-600">스티커만 주문한다면 현장 수령으로 배송비 {won(SHIPPING_FEE)}을 아낄 수 있어요.</p>
           )}
@@ -168,19 +168,13 @@ export default function OrderForm({ demo, shipNotice }: { demo: boolean; shipNot
               <Field name="address" label="주소" error={errors.address}><input {...input('address')} autoComplete="street-address" maxLength={200} /></Field>
             </>
           )}
-          <Field name="cashReceiptNo" label="현금영수증 번호 (선택)"><input {...input('cashReceiptNo')} inputMode="numeric" maxLength={20} /></Field>
-        </section>
-
-        <section>
-          <h2 className="text-base font-semibold">구매안전서비스</h2>
-          {check('wantsEscrow', '이용할게요. 제공 방법 (미정)')}
         </section>
 
         <section>
           <h2 className="text-base font-semibold">동의</h2>
           {check('agreeTerms', <>이용약관에 동의해요 (<Link href="/legal/terms" target="_blank" className="underline underline-offset-4">보기</Link>)</>)}
           {check('agreePrivacy', <>개인정보 수집과 이용에 동의해요 (<Link href="/legal/privacy" target="_blank" className="underline underline-offset-4">보기</Link>)</>)}
-          {check('agreePreorder', `예약판매 상품임을 확인했어요. ${shipNotice}`)}
+          {check('agreePreorder', `주문한 수량만 제작하는 공동구매 주문임을 확인했어요. ${shipNotice}`)}
         </section>
       </div>
 

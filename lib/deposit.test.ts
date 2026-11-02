@@ -49,6 +49,12 @@ test('취소, 정정, 금액 불명은 확정하지 않고 확인 큐로 보냄'
   assert.equal(parseDepositSms('입금 0원', now).kind, 'failed');
 });
 
+test('없는 은행 형식이면 확정하지 않고 확인 큐로 보냄', () => {
+  assert.equal(parseDepositSms('입금 3,000원 김철수', now, 'nope').kind, 'failed');
+  assert.equal(parseDepositSms('입금 3,000원 김철수', now, 'constructor').kind, 'failed');
+  assert.equal(parseDepositSms('입금 3,000원 김철수', now, 'generic').kind, 'deposit');
+});
+
 test('연말 문자를 연초에 받으면 작년으로 봄', () => {
   const r = parseDepositSms('12/31 23:59 입금 3,000원 김철수', new Date('2027-01-01T00:00:00Z'));
   assert.equal(r.kind === 'deposit' && r.receivedAt, '2026-12-31T14:59:00.000Z');

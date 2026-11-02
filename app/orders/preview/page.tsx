@@ -3,7 +3,9 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import Footer from '@/components/Footer';
 import Header from '@/components/Header';
+import { CONTACT } from '@/lib/legal';
 import type { OrderStatus } from '@/lib/order';
+import { SHIP_NOTICE } from '@/lib/schedule';
 import DepositGuide from '../[orderNo]/DepositGuide';
 
 export const dynamic = 'force-dynamic';
@@ -28,10 +30,10 @@ export default async function Preview({ searchParams }: { searchParams: Promise<
       <DepositGuide
         preview
         token=""
-        config={{ bank: { name: NONE, account: NONE, holder: NONE }, shipNotice: '발송일 (미정).', contact: NONE, escrowGuideUrl: null }}
+        config={{ bank: { name: NONE, account: NONE, holder: NONE }, shipNotice: SHIP_NOTICE, contact: CONTACT, tossBank: null }}
         order={{
           orderNo: '1107-A2B3', customerName: '(주문자)', subtotal: 75500, shippingFee: 3000, uniqueDiscount: 320, amountDue: 78180,
-          status: state, expiresAt, wantsEscrow: false, fulfillment: 'delivery',
+          status: state, expiresAt, fulfillment: 'delivery',
           items: [
             { name: 'MAJOR 전공', option: '建明苑 TEE M, ONE MIND WINDBREAKER L, 建明苑 STICKER (예시)', qty: 1, lineTotal: 73000 },
             { name: '建明苑 STICKER', option: '', qty: 1, lineTotal: 2500 },

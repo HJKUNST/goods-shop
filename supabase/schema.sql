@@ -59,6 +59,7 @@ create table orders (
   unique_discount int not null check (unique_discount between 10 and 990),
   amount_due int not null,
   status order_status not null default 'pending',
+  -- 공동구매 전환으로 사용 중단 (2026-11-01). 값이 들어오지 않음. 보류 해제 시 다시 씀
   wants_escrow boolean not null default false,
   cash_receipt_no text,
   depositor_mismatch boolean not null default false,
@@ -140,6 +141,14 @@ create trigger orders_status_guard
   for each row execute function orders_guard_status();
 
 -- 모든 접근은 서버의 service role로만 함
+-- 속도 제한 카운터. 키에 IP 원문을 넣지 않음. hit_rate_limit이 오래된 행을 지움
+create table rate_limits (
+  key text not null,
+  window_start timestamptz not null,
+  count int not null default 1,
+  primary key (key, window_start)
+);
+
 alter table products     enable row level security;
 alter table variants     enable row level security;
 alter table bundles      enable row level security;
@@ -148,6 +157,7 @@ alter table orders       enable row level security;
 alter table order_lines  enable row level security;
 alter table order_items  enable row level security;
 alter table deposits     enable row level security;
+alter table rate_limits  enable row level security;
 
 revoke all on all tables in schema public from anon, authenticated;
 grant all on all tables in schema public to service_role;

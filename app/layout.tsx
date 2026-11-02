@@ -6,7 +6,7 @@ import './globals.css';
 export const metadata: Metadata = {
   title: { default: '建明苑 2026 FALL', template: '%s | 建明苑 2026 FALL' },
   description: 'Lectured in Anguk. Worn everywhere.',
-  robots: { index: false, follow: false }, // 시연 단계. 실거래 공개 때 해제
+  robots: { index: false, follow: false }, // 실거래에도 유지 (11/2 결정). 공지방과 현장 QR로만 안내함
 };
 export const viewport: Viewport = { themeColor: '#fafaf9' };
 

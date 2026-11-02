@@ -55,6 +55,22 @@ export function paidMail(o: MailOrder, c: MailConfig): Mail {
   ], o.guideUrl);
 }
 
+// 문자는 길게 눌러 복사하기 쉽도록 금액과 계좌를 줄로 나눔
+export function orderReceivedSms(o: MailOrder, c: MailConfig): string {
+  return [
+    `[건명원 2026 FALL] 주문 접수 ${o.orderNo}`,
+    `입금액 ${won(o.amountDue)} (끝자리까지 정확히)`,
+    `${c.bank.name} ${c.bank.account}`,
+    `예금주 ${c.bank.holder}`,
+    `기한 ${deadline(o.expiresAt)}`,
+    o.guideUrl,
+  ].join('\n');
+}
+
+export function paidSms(o: MailOrder): string {
+  return `[건명원 2026 FALL] ${won(o.amountDue)} 입금이 확인되었어요. 주문번호 ${o.orderNo}\n${o.guideUrl}`;
+}
+
 export function expiredMail(o: MailOrder, c: MailConfig): Mail {
   return build(`[건명원 2026 FALL] 주문 취소 ${o.orderNo}. 입금 기한이 지났어요`, [
     `${o.customerName}님, 입금 기한이 지나 주문이 취소되었어요.`,

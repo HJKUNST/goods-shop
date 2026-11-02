@@ -8,7 +8,7 @@ export type IngestResult = { result: string; depositId: string | null };
 
 // 휴대폰 웹훅과 관리자 문자 입력이 함께 씀
 export async function ingestDepositText(raw: string): Promise<IngestResult> {
-  const parsed = parseDepositSms(raw);
+  const parsed = parseDepositSms(raw, new Date(), process.env.BANK_SMS_FORMAT || 'generic');
   if (parsed.kind === 'ignore') return { result: 'ignored', depositId: null };
 
   const sourceHash = createHash('sha256').update(raw).digest('hex');

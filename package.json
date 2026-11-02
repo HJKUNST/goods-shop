@@ -6,7 +6,7 @@
     "build": "next build",
     "start": "next start",
     "test:db": "node supabase/run-tests.mjs",
-    "test": "node --test \"lib/**/*.test.ts\"",
+    "test": "node --conditions=react-server --test \"lib/**/*.test.ts\"",
     "cf:build": "opennextjs-cloudflare build",
     "cf:deploy": "opennextjs-cloudflare build && opennextjs-cloudflare deploy"
   },

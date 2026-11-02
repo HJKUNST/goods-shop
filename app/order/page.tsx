@@ -4,6 +4,7 @@ import { Suspense } from 'react';
 import Footer from '@/components/Footer';
 import Header from '@/components/Header';
 import { getShopConfig, isSaleClosed } from '@/lib/config';
+import { SHIP_NOTICE } from '@/lib/schedule';
 import OrderForm from './OrderForm';
 
 export const dynamic = 'force-dynamic';
@@ -23,7 +24,7 @@ export default function OrderPage() {
             <p className="text-sm text-stone-600">이미 주문하셨다면 <Link href="/orders/lookup" className="underline underline-offset-4">주문 조회</Link>에서 상태를 볼 수 있어요.</p>
           </div>
         ) : (
-          <Suspense><OrderForm demo={demo} shipNotice={demo ? '발송일 (미정)' : getShopConfig().shipNotice} /></Suspense>
+          <Suspense><OrderForm demo={demo} shipNotice={demo ? SHIP_NOTICE : getShopConfig().shipNotice} /></Suspense>
         )}
       </main>
       <Footer />

@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { ingestDepositText } from '@/lib/ingest';
+import { ORDER_MAIL_COLUMNS, sendPaid } from '@/lib/mail';
 import { supabaseAdmin } from '@/lib/supabase-admin';
 
 // /admin으로의 POST이므로 proxy.ts의 Basic Auth를 거침. 서버 액션은 Next가 Origin도 검사함
@@ -20,7 +21,7 @@ const LINK_ERRORS: Record<string, string> = {
 
 export async function linkDeposit(form: FormData) {
   const orderNo = String(form.get('orderNo') ?? '').trim();
-  const { data: order } = await supabaseAdmin.from('orders').select('id').eq('order_no', orderNo).maybeSingle();
+  const { data: order } = await supabaseAdmin.from('orders').select(`id, ${ORDER_MAIL_COLUMNS}`).eq('order_no', orderNo).maybeSingle();
   if (!order) done(`주문번호 ${orderNo}를 찾을 수 없어요.`);
 
   const { error } = await supabaseAdmin.rpc('link_deposit', {
@@ -28,6 +29,8 @@ export async function linkDeposit(form: FormData) {
     p_deposit_id: String(form.get('depositId')),
     p_force: form.get('force') === 'on',
   });
+  // 입금 안내 화면이 확인 메일을 보냈다고 안내하므로 수동 연결도 자동 확정과 같이 알림
+  if (!error) await sendPaid(order);
   done(error ? (LINK_ERRORS[error.code] ?? `실패: ${error.message}`) : `${orderNo} 입금을 연결해 확정했어요.`);
 }
 

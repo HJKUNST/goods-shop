@@ -18,7 +18,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
 
   let query = supabaseAdmin
     .from('orders')
-    .select('id, order_no, customer_name, phone, amount_due, status, fulfillment, depositor_mismatch, wants_escrow, cash_receipt_no, admin_note, created_at, order_lines(label, qty)')
+    .select('id, order_no, customer_name, phone, amount_due, status, fulfillment, depositor_mismatch, admin_note, created_at, order_lines(label, qty)')
     .order('created_at', { ascending: false })
     .limit(500);
   if (status && (STATUSES as readonly string[]).includes(status)) query = query.eq('status', status as (typeof STATUSES)[number]);
@@ -41,7 +41,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       <h1>주문 관리</h1>
       {m && <p role="status"><strong>{m}</strong></p>}
       <p>
-        마지막 문자 수신: <strong>{last.data ? at(last.data.created_at) : '아직 없음'}</strong>. 판매 중 오래 끊겨 있으면 문자 전달 휴대폰을 확인하세요.
+        마지막 문자 수신: <strong>{last.data ? at(last.data.created_at) : '아직 없음'}</strong>. 공동구매 기간에 오래 끊겨 있으면 문자 전달 휴대폰을 확인하세요.
       </p>
       <p>
         내려받기: <a href="/api/admin/export?type=items">발주 수량</a> <a href="/api/admin/export?type=shipping">택배 목록</a> <a href="/api/admin/export?type=pickup">현장 수령 목록</a>
@@ -77,7 +77,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           {orders.data.map((o) => (
             <tr key={o.id} style={{ verticalAlign: 'top', borderTop: '1px solid #1c1917' }}>
               <td>{o.order_no}<br />{at(o.created_at)}</td>
-              <td>{o.customer_name}<br />{o.phone}<br />{o.fulfillment === 'pickup' ? '현장 수령' : '택배'}{o.cash_receipt_no && <><br />현금영수증 {o.cash_receipt_no}</>}{o.wants_escrow && <><br />에스크로 요청</>}</td>
+              <td>{o.customer_name}<br />{o.phone}<br />{o.fulfillment === 'pickup' ? '현장 수령' : '택배'}</td>
               <td>{o.order_lines.map((l, i) => <div key={i}>{l.label} {l.qty}개</div>)}</td>
               <td align="right">{won(o.amount_due)}</td>
               <td>{LABEL[o.status]}{o.depositor_mismatch && <><br /><strong>입금자명 다름</strong></>}{o.admin_note && <><br />{o.admin_note}</>}</td>

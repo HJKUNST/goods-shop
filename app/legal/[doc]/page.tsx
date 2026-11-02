@@ -19,7 +19,7 @@ export default async function LegalPage({ params }: { params: Promise<{ doc: str
       <Header />
       <main className="mx-auto max-w-2xl px-4 pt-6 pb-12">
         <h1 className="text-[28px] leading-tight font-semibold">{doc.title}</h1>
-        <p className="mt-2 bg-stone-100 p-3 text-sm">법률 검토 전 초안이에요. 판매를 시작하기 전에 확정해요.</p>
+        <p className="mt-2 bg-stone-100 p-3 text-sm">법률 검토 전 초안이에요. 공동구매를 시작하기 전에 확정해요.</p>
         {doc.sections.map((s) => (
           <section key={s.h} className="mt-8">
             <h2 className="text-base font-semibold">{s.h}</h2>

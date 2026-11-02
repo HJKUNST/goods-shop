@@ -4,6 +4,8 @@ import Link from 'next/link';
 import { useRef, useState } from 'react';
 import { count } from '@/lib/cart';
 import { BUNDLES, PRODUCTS, won, type Tone } from '@/lib/catalog';
+import { CONTACT } from '@/lib/legal';
+import { LIVE, ORDER_PERIOD, PICKUP_PLACE, SHIP_BY } from '@/lib/schedule';
 import { useCart } from './Cart';
 
 const STICKERS = [
@@ -50,7 +52,7 @@ export default function Header({ tone = 'dark', overlay = false }: { tone?: Tone
         <div className="menu-wipe" aria-hidden="true" />
         <div className="menu-body relative flex min-h-dvh flex-col">
           <nav className="grid h-14 grid-cols-[1fr_1fr_1fr_auto] items-center px-4 lg:grid-cols-4 lg:px-6">
-            <button type="button" className={`text-left ${tabClass(tab === 'info')}`} aria-pressed={tab === 'info'} onClick={() => setTab('info')}>판매 안내</button>
+            <button type="button" className={`text-left ${tabClass(tab === 'info')}`} aria-pressed={tab === 'info'} onClick={() => setTab('info')}>공동구매</button>
             <button type="button" className={`text-left ${tabClass(tab === 'shop')}`} aria-pressed={tab === 'shop'} onClick={() => setTab('shop')}>SHOP</button>
             <Link href="/about" className="text-base" onClick={close}>ABOUT</Link>
             <button type="button" onClick={close} className="-m-2 justify-self-end p-2">
@@ -85,11 +87,11 @@ export default function Header({ tone = 'dark', overlay = false }: { tone?: Tone
             </div>
           ) : (
             <dl className="relative z-10 max-w-xl space-y-5 px-4 pt-4 text-base lg:px-6 lg:pt-10">
-              <div><dt className="font-semibold">주문</dt><dd>아직 받지 않아요. 일정 (미정)</dd></div>
+              <div><dt className="font-semibold">주문</dt><dd>{LIVE ? '' : '아직 받지 않아요. '}PRE-ORDER {ORDER_PERIOD}</dd></div>
               <div><dt className="font-semibold">결제</dt><dd>무통장입금만 받아요. 주문 후 24시간 안에 입금해 주세요.</dd></div>
-              <div><dt className="font-semibold">배송</dt><dd>주문당 3,000원. 발송일 (미정)</dd></div>
-              <div><dt className="font-semibold">현장 수령</dt><dd>12/12 현장에서 무료로 받을 수 있어요. 장소 (미정)</dd></div>
-              <div><dt className="font-semibold">문의</dt><dd>(미정)</dd></div>
+              <div><dt className="font-semibold">배송</dt><dd>주문당 3,000원. {SHIP_BY}까지 발송해요.</dd></div>
+              <div><dt className="font-semibold">현장 수령</dt><dd>12/12 현장에서 무료로 받을 수 있어요. {PICKUP_PLACE}</dd></div>
+              <div><dt className="font-semibold">문의</dt><dd>{CONTACT}</dd></div>
             </dl>
           )}
 
