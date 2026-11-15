@@ -10,7 +10,7 @@
 
 - **프로젝트 위치**: `건명원merch/goods-shop/`. `goods-shop-payment/`의 코드 10개 파일을 이관해 시작함
 - **스택**: Next.js 16 + Supabase + Cloudflare Workers(OpenNext 어댑터). 11/1 Vercel에서 변경함. 코드 전환 완료 (INF-9). 시연 데이터는 `lib/catalog.ts`이며 실거래 때 DB로 연결함. 의존성은 `next`, `react`, `@supabase/supabase-js`, `@supabase/ssr`, `zod`, `server-only`, `tailwindcss`만 사용함. 디자인 기준은 `docs/[DES] Design Brief.md`
-- **판매 기간**: 11/6 배포, 11/7 공개, 11/21 주문 마감(11/15 연장, 기존 11/14), 11/30까지 택배 발송. 입금은 주문 후 24시간까지 받음
+- **판매 기간**: 11/6 배포, 11/7 공개, 11/14 주문 마감 표기(실제 접수는 11/21까지, 11/15 결정), 11/30까지 택배 발송. 입금은 주문 후 24시간까지 받음
 - **기존 코드 상태**: 주문 생성 API, 입금 안내 화면만 있음. `package.json`과 테이블 스키마가 없어 한 번도 실행되지 않은 코드임
 - **일정 전제 변경**: PRD의 주말 이틀 일정은 오늘로 끝남. 남은 기간은 11/1~11/5임
 
